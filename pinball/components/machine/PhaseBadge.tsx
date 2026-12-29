@@ -29,7 +29,7 @@ export function PhaseBadge({ estimate }: { estimate: PhaseEstimate }) {
         </p>
       ) : (
         <p className="mt-0.5 tabular-nums text-[var(--muted)]">
-          最近 {sampleN} 局命中率 {(hitRate * 100).toFixed(1)}% · 基准 {(baseline * 100).toFixed(1)}%
+          最近 {sampleN} 局命中率 {(hitRate * 100).toFixed(1)}% · 基准每局中奖率 {(baseline * 100).toFixed(1)}%
         </p>
       )}
       <p className="mt-0.5 text-[10px] text-[var(--muted)]">

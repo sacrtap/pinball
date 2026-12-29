@@ -9,7 +9,7 @@ import {
 
 /**
  * 机台阶段统计估计（纯函数）：
- * 以最近 PHASE_WINDOW 局命中率对比基准概率（机台配置中奖率 / 均匀盘面理论命中率），
+ * 以最近 PHASE_WINDOW 局命中率对比基准每局中奖率（机台配置每局中奖率 / 均匀盘面理论命中率），
  * 用 Beta-Binomial 后验判定吐珠 / 吞珠 / 震荡。仅作统计估计，不代表机台内部状态或未来结果。
  */
 
@@ -110,7 +110,7 @@ function betaCdf(x: number, a: number, b: number): number {
 
 /**
  * 估计当前阶段。rounds 约定按时间倒序（最新在前）；只取最近 PHASE_WINDOW 局。
- * winProbability 为机台配置中奖率（百分数 0–100，null 表示未配置）。
+ * winProbability 为机台配置的每局中奖率（百分数 0–100，null 表示未配置）。
  */
 export function estimatePhase(
   rounds: PhaseRound[],

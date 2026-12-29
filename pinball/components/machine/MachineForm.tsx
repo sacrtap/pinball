@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TouchButton } from '@/components/ui/TouchButton';
 import { Input } from '@/components/ui/Input';
+import { formatExpectedHits } from '@/lib/labels';
 import { HOLE_COUNT } from '@/lib/rules';
 
 export function MachineForm() {
@@ -14,6 +15,10 @@ export function MachineForm() {
   const [winProbability, setWinProbability] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const expectedHits =
+    winProbability !== '' && Number.isFinite(Number(winProbability))
+      ? formatExpectedHits(Number(winProbability))
+      : null;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +69,7 @@ export function MachineForm() {
         />
       </label>
       <label className="block space-y-1">
-        <span className="text-sm text-[var(--muted)]">整机单局中奖率（%）</span>
+        <span className="text-sm text-[var(--muted)]">每局中奖率（%）</span>
         <Input
           type="number"
           min={0}
@@ -75,7 +80,12 @@ export function MachineForm() {
           onChange={(e) => setWinProbability(e.target.value)}
           aria-describedby="win-probability-help"
         />
-        <span id="win-probability-help" className="text-xs text-[var(--muted)]">可留空；仅作为机台配置资料，不影响推荐结果。</span>
+        <span id="win-probability-help" className="text-xs text-[var(--muted)]">
+          {expectedHits !== null
+            ? `每 10 局预期中奖 ${expectedHits} 局；`
+            : '按每局中奖概率填写，例如 30 表示每 10 局约中 3 局；'}
+          可留空，仅作为机台配置资料，不影响推荐结果。
+        </span>
       </label>
       {error && <p className="text-sm text-[var(--error)]">{error}</p>}
       <TouchButton type="submit" block loading={loading}>
