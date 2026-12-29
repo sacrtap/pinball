@@ -27,7 +27,7 @@ export function HoleBoard({
   const atLimit = !isMap && maxSelect !== undefined && value.length >= maxSelect;
 
   return (
-    <div className={isMap ? 'grid grid-cols-6 gap-1' : 'grid grid-cols-4 gap-2'}>
+    <div className="grid grid-cols-6 gap-1">
       {holes.map((hole) => {
         const selected = value.includes(hole);
         const disabled = atLimit && !selected;
