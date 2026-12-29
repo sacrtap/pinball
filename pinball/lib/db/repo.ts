@@ -157,3 +157,17 @@ export async function countRoundsBySession(
 ): Promise<number> {
   return tx.round.count({ where: { sessionId } });
 }
+
+/** 最近 N 局（时间倒序），供阶段估计使用 */
+export async function listRecentRoundsForPhase(
+  tx: PrismaTransaction,
+  machineId: string,
+  take: number,
+): Promise<{ hit: boolean; litHoles: number[]; reward: number; totalBet: number }[]> {
+  return tx.round.findMany({
+    where: { machineId },
+    orderBy: { createdAt: 'desc' },
+    take,
+    select: { hit: true, litHoles: true, reward: true, totalBet: true },
+  });
+}

@@ -51,6 +51,21 @@ export const MC_SIM_N = 10_000;
 /** L2 触发重拟合的样本阈值 */
 export const MC_REFIT_THRESHOLDS = [30, 50, 100] as const;
 
+/** 阶段估计：滑动窗口最近局数 */
+export const PHASE_WINDOW = 20;
+
+/** 阶段估计：窗口最小样本（不足返回样本不足） */
+export const PHASE_MIN_SAMPLE = 10;
+
+/** 阶段估计：判定偏离基准的最小命中率差（10 个百分点） */
+export const PHASE_DELTA = 0.1;
+
+/** 阶段估计：吐珠/吞珠判定的后验置信阈值 */
+export const PHASE_CONFIDENCE_THRESHOLD = 0.8;
+
+/** 阶段估计：Beta-Binomial 弱先验强度 κ */
+export const PHASE_PRIOR_STRENGTH = 10;
+
 import type { Multiplier } from '@/lib/types';
 
 /** 亮灯通道数 */

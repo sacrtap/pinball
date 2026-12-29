@@ -73,3 +73,49 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 4: 结合中奖概率的机台阶段估计
+<!-- trellis-session: v=2 fp=c0b3224785e8388c -->
+
+**Date**: 2026-12-29
+**Task**: 结合中奖概率的机台阶段估计
+**Branch**: `feat/machine-phase-estimate`
+
+### Summary
+
+新增基于最近 20 局命中率与机台配置中奖率的 Beta-Binomial 阶段估计（吐珠/吞珠/震荡/样本不足），提供 GET /api/machines/[id]/phase，并在机台详情页与录入页展示阶段徽章；补充纯函数与隔离集成测试及 E2E 断言。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `909036f` | feat(machine): 结合配置中奖率估计机台阶段 |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 5: GitHub Actions CI 与角色脚本修复
+<!-- trellis-session: v=2 fp=4a7de5500eb83032 -->
+
+**Date**: 2026-12-29
+**Task**: GitHub Actions CI 与角色脚本修复
+**Branch**: `feat/machine-phase-estimate`
+
+### Summary
+
+修复 01-app-role.sql 的 GRANT CONNECT 语法与空库兼容（pinball_agg 角色创建/授权、pinball_app 建表权限）；新增 .github/workflows/ci.yml（lint/typecheck/vitest+真实PG/build）并升级 actions 到 Node 24 运行时，GitHub Actions 运行通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `81126de` | fix(db): 修复角色初始化脚本的 GRANT CONNECT 语法 |
+| `453da1b` | ci: 新增 GitHub Actions 工作流 |
+| `21aab28` | ci: 升级 GitHub Actions 到 Node 24 运行时版本 |
+
+### Status
+
+[OK] **Completed**

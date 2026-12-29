@@ -21,6 +21,7 @@ export interface Machine {
   venue: string | null;
   holeCount: number;
   holeNumbering: string;
+  winProbability: number | null;
   createdAt: Date;
 }
 

@@ -60,6 +60,7 @@ pinball/
 │  │  ├─ posterior.ts                # L1 Dirichlet 更新/回滚/估计
 │  │  ├─ bandit.ts                   # L3 Thompson 采样、Beta 后验、P(argmax) 置信
 │  │  ├─ montecarlo.ts               # L2 盘面参数拟合（KL 网格搜索）+ N 次模拟
+│  │  ├─ phase.ts                   # 机台阶段统计估计（吐珠/吞珠/震荡，Beta-Binomial）
 │  │  ├─ pooling.ts                  # L4 全局先验聚合（匿名计数）与部分池化
 │  │  └─ evaluate.ts                 # 校准/回测/regret/χ²/对数似然
 │  ├─ rules.ts                       # MULTIPLIERS、LIT_COUNT、卡片规则
