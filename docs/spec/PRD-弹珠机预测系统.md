@@ -67,6 +67,7 @@
 **F1 机台管理**
 - F1.1 机器号建档（名称、门店、洞口数、编号方向、备注）；机器号租户内唯一。
 - F1.2 手动新建空白 Session，自动编号、记录开始时间。
+- F1.3 可选记录整机单局中奖率（0–100%）；该配置仅作机台资料参考，不影响基于落点历史的推荐。
 
 **F2 对局录入（核心）**
 - F2.1 默认投入 5 珠。
@@ -161,6 +162,7 @@ interface Machine {
   name?: string; venue?: string;
   holeCount: number;            // 默认 12
   holeNumbering: 'ltr' | 'rtl';
+  winProbability?: number;     // 用户配置的整机单局中奖率（0–100%，仅资料参考）
   createdAt: Date;
 }
 

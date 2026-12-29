@@ -1,0 +1,1 @@
+ALTER TABLE "Machine" ADD COLUMN "winProbability" DOUBLE PRECISION;
