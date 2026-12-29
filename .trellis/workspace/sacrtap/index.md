@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 4
+- **Total Sessions**: 5
 - **Last Active**: 2026-12-29
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~97 | Active |
+| `journal-1.md` | ~121 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 5 | 2026-12-29 | GitHub Actions CI 与角色脚本修复 | `81126de`, `453da1b`, `21aab28` | `feat/machine-phase-estimate` |
 | 4 | 2026-12-29 | 结合中奖概率的机台阶段估计 | `909036f` | `feat/machine-phase-estimate` |
 | 3 | 2026-12-29 | 机台可选中奖概率配置 | `29b5eee` | `feat/machine-win-probability` |
 | 2 | 2026-10-29 | 统计页落点热力图与预测链路修复 | `059be7f33c21514e52599014e706b238c995d748` | `feat/stats-heatmap-predict-link` |
