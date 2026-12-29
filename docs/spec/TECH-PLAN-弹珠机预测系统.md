@@ -60,7 +60,7 @@ pinball/
 │  │  ├─ posterior.ts                # L1 Dirichlet 更新/回滚/估计
 │  │  ├─ bandit.ts                   # L3 Thompson 采样、Beta 后验、P(argmax) 置信
 │  │  ├─ montecarlo.ts               # L2 盘面参数拟合（KL 网格搜索）+ N 次模拟
-│  │  ├─ phase.ts                   # 机台阶段统计估计（吐珠/吞珠/震荡，Beta-Binomial）
+│  │  ├─ phase.ts                   # 机台阶段统计估计（动态中奖率 + 三信号融合：吃分/平衡/吐分）
 │  │  ├─ pooling.ts                  # L4 全局先验聚合（匿名计数）与部分池化
 │  │  └─ evaluate.ts                 # 校准/回测/regret/χ²/对数似然
 │  ├─ rules.ts                       # MULTIPLIERS、LIT_COUNT、卡片规则
@@ -75,7 +75,13 @@ pinball/
 └─ Dockerfile / docker-compose.yml   # app + postgres + pgbouncer
 ```
 
-机台可选配置 `winProbability` 保存整机单局中奖率（百分数，0–100）；值仅在机台资料中展示，不参与发力推荐或落点后验。
+机台可选配置 `winProbability` 保存每局中奖率（百分数，0–100，每 10 局预期中奖 10p 局）；值仅在机台资料中展示，并作为动态「本局中奖率」与阶段估计的先验基准，不参与发力推荐或落点后验。
+
+阶段估计（`lib/predict/phase.ts`，纯函数、不落库）：
+- 动态本局中奖率：最近 200 局指数衰减（半衰期 20 局）Beta-Binomial 后验均值，κ=10；未配置时以均匀盘面理论命中率（亮灯数/12）为先验。
+- 阶段基准：最近 20 局按亮灯数条件化 `p_i = clip(p0 × litCount_i / 3, 0, 1)`（3 为 LIT_COUNT 均值）；未配置时 `litCount_i / 12`。
+- 三信号融合：命中率（Beta-Binomial 后验偏离，δ=0.1，权重 0.5）、中奖间隔（当前连败尾部概率，权重 0.2）、回报率（Σreward/ΣtotalBet 对比理论期望，权重 0.3）；score 经 logistic 映射为概率，±0.3 阈值判定吐分期 / 平衡期 / 吃分期；样本不足（<10 局）返回样本不足。
+- 页面展示：机台详情页与录入页「发力与加注」状态条（阶段、置信度、本局中奖率、最近命中率/基准/连败/回报，可展开分项信号与力度统计）。
 
 ## 3. 多租户与认证设计（核心）
 

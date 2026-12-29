@@ -1,0 +1,3 @@
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"沿用 TouchButton、领域洞位控件、无障碍与触控规则；拆分/复用现有 EntryWizard 子组件时遵循组件边界。"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"按交互规则变化覆盖上限、取消恢复、参数变化和不可用状态，并遵循项目 E2E 约定。"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"推荐响应和落点/提交状态跨 store、组件、API；需明确 payload 与推荐上下文并避免异步旧响应污染 UI。"}

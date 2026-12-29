@@ -163,11 +163,27 @@ export async function listRecentRoundsForPhase(
   tx: PrismaTransaction,
   machineId: string,
   take: number,
-): Promise<{ hit: boolean; litHoles: number[]; reward: number; totalBet: number }[]> {
+): Promise<
+  {
+    hit: boolean;
+    litHoles: number[];
+    reward: number;
+    totalBet: number;
+    power: string;
+    multiplier: number;
+  }[]
+> {
   return tx.round.findMany({
     where: { machineId },
     orderBy: { createdAt: 'desc' },
     take,
-    select: { hit: true, litHoles: true, reward: true, totalBet: true },
+    select: {
+      hit: true,
+      litHoles: true,
+      reward: true,
+      totalBet: true,
+      power: true,
+      multiplier: true,
+    },
   });
 }

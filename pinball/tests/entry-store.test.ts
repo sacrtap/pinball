@@ -12,13 +12,13 @@ const store = () => useEntryStore.getState();
 describe('亮灯通道上限语义', () => {
   beforeEach(() => {
     useEntryStore.setState({
-      step: 0,
       multiplier: null,
       litHoles: [],
       extraBet: 0,
       power: null,
       landHole: null,
       recommendation: null,
+      recommendationContext: null,
     });
   });
 
@@ -66,7 +66,7 @@ describe('亮灯通道上限语义', () => {
     }
   });
 
-  it('切换倍率清空已选亮灯与推荐', () => {
+  it('切换倍率清空已选亮灯与推荐上下文', () => {
     useEntryStore.setState({
       multiplier: 2,
       litHoles: [1, 2, 3, 4, 5],
@@ -78,12 +78,13 @@ describe('亮灯通道上限语义', () => {
         channelProb: [],
         litHitProb: 0.5,
       },
+      recommendationContext: { machineId: 'machine-a', multiplier: 2, litHoles: [1, 2, 3, 4, 5] },
     });
     store().setMultiplier(10);
     expect(store().litHoles).toEqual([]);
     expect(store().recommendation).toBeNull();
+    expect(store().recommendationContext).toBeNull();
   });
-
   it('亮灯集合变化使已拉取的推荐失效', () => {
     const rec = {
       thompsonPower: 'mid' as const,
@@ -94,7 +95,8 @@ describe('亮灯通道上限语义', () => {
       litHitProb: 0.5,
     };
     store().toggleLitHole(1, 5);
-    store().setRecommendation(rec);
+    store().setRecommendation(rec, { machineId: 'machine-a', multiplier: 2, litHoles: [1] });
+    expect(store().recommendationContext).toEqual({ machineId: 'machine-a', multiplier: 2, litHoles: [1] });
     store().toggleLitHole(2, 5);
     expect(store().recommendation).toBeNull();
   });

@@ -59,6 +59,7 @@ describe('机台阶段查询与隔离', () => {
     expect(phase.sampleN).toBe(12);
     expect(phase.hitRate).toBeCloseTo(10 / 12, 6);
     expect(phase.phase).toBe('payout');
+    expect(phase.winRateNow).toBeGreaterThan(0.3);
   });
 
   it('跨租户查询不到他租户机台的局', async () => {

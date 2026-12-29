@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useEntryStore, type EntryStep } from '@/lib/stores/entry-store';
-import { BASE_BET, LIT_COUNT, SAMPLE_THRESHOLD, computeReward, isHit } from '@/lib/rules';
+import { useEntryStore } from '@/lib/stores/entry-store';
+import { BASE_BET, LIT_COUNT, computeReward, isHit, suggestTotalBet } from '@/lib/rules';
 import { enqueue } from '@/lib/offline/outbox';
 import { TouchButton } from '@/components/ui/TouchButton';
+import { Card } from '@/components/ui/Card';
 import { PhaseBadge } from '@/components/machine/PhaseBadge';
 import type { PhaseEstimate } from '@/lib/predict/phase';
 import { MultiplierPicker } from './MultiplierPicker';
@@ -21,12 +22,7 @@ export interface SessionOverview {
   cards: number;
 }
 
-const STEP_TITLES = ['倍率与亮灯', '发力与加注', '落点与提交'];
-
-/**
- * 3 步录入向导。step0 倍率+亮灯选满后点「确定」前进；step1 发力选完即前进；
- * 落点选定后同屏展示 isHit/computeReward 判定结果供核对，再提交。提交后软重置开下一局。
- */
+/** 单页对局录入；提交后软重置并沿用上局倍率。 */
 export function EntryWizard({
   sessionId,
   machineId,
@@ -40,45 +36,61 @@ export function EntryWizard({
 }) {
   const store = useEntryStore();
   const router = useRouter();
-  const recData: Recommendation | null = store.recommendation
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const requestVersion = useRef(0);
+  const { multiplier, litHoles, extraBet, power, landHole } = store;
+  const recommendationContext = store.recommendationContext;
+  const setRecommendation = store.setRecommendation;
+  const recommendation = store.recommendation;
+  const recMatchesContext = recommendationContext !== null && recommendationContext.machineId === machineId &&
+    recommendationContext.multiplier === multiplier &&
+    recommendationContext.litHoles.length === litHoles.length &&
+    recommendationContext.litHoles.every((hole) => litHoles.includes(hole));
+  const recData: Recommendation | null = recommendation && recMatchesContext
     ? {
-        mode: store.recommendation.degraded ? 'prior' : 'thompson',
-        degraded: store.recommendation.degraded,
-        thompsonPower: store.recommendation.thompsonPower,
-        argmaxPower: store.recommendation.argmaxPower,
-        bestArmProb: store.recommendation.bestArmProb,
-        channelProb: store.recommendation.channelProb,
-        litHitProb: store.recommendation.litHitProb,
+        mode: recommendation.degraded ? 'prior' : 'thompson',
+        degraded: recommendation.degraded,
+        thompsonPower: recommendation.thompsonPower,
+        argmaxPower: recommendation.argmaxPower,
+        bestArmProb: recommendation.bestArmProb,
+        channelProb: recommendation.channelProb,
+        litHitProb: recommendation.litHitProb,
       }
     : null;
-  const { step, multiplier, litHoles, extraBet, power, landHole } = store;
-
-  // 亮灯上限由倍率决定；1..litMax 个都合法，未选满也能继续。
+  const suggestedTotalBet = recData?.litHitProb != null && multiplier
+    ? suggestTotalBet(recData.litHitProb, multiplier)
+    : null;
   const litMax = multiplier ? LIT_COUNT[multiplier] : 0;
 
-  // 推荐预取：选满时立即拉取；未满时进入 step1 再按需拉取。
-  // 只预取不前进：前进由 step0「确定」按钮显式触发——自动前进曾让「上一步」被本 effect 立即弹回。
   useEffect(() => {
-    if (!multiplier || litHoles.length === 0 || step > 1) return;
-    if (step === 0 && litHoles.length !== litMax) return;
-    if (store.recommendation) return;
+    const version = ++requestVersion.current;
+    if (!multiplier || litHoles.length === 0) return;
+    if (recommendation && recMatchesContext) return;
+    const context = { machineId, multiplier, litHoles: [...litHoles] };
     void fetch('/api/recommend', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ machineId, multiplier, litHoles }),
+      body: JSON.stringify(context),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.thompsonPower) store.setRecommendation(d);
+        if (version === requestVersion.current && d?.thompsonPower) {
+          setRecommendation(d, context);
+        }
       })
       .catch(() => {});
-  }, [step, multiplier, litHoles, litMax, machineId, store]);
+    return () => {
+      requestVersion.current += 1;
+    };
+  }, [multiplier, litHoles, machineId, recommendation, setRecommendation, recMatchesContext]);
 
   async function submit() {
+    if (submittingRef.current || !multiplier || litHoles.length === 0 || !power || landHole === null) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     const clientRequestId = crypto.randomUUID();
-    // 推荐快照：亮灯选满时预取的 /api/recommend 结果。取不到（请求失败/
-    // 未达样本阈值前的降级返回缺失）时三字段均为 null，不阻塞录入。
-    const rec = store.recommendation;
+    const rec = recMatchesContext ? store.recommendation : null;
     const payload = {
       sessionId,
       machineId,
@@ -91,164 +103,114 @@ export function EntryWizard({
       clientRequestId,
       recommendedPower: rec?.thompsonPower ?? null,
       recommendMode: rec?.degraded ? 'prior' : rec ? 'thompson' : null,
-      // 录入时点的推荐命中概率（校准曲线输入，服务端不重算）
       predictedHitProb: rec?.litHitProb ?? null,
     };
 
-    // 在线优先直传；断网/失败 → 入 outbox 暂存，恢复后幂等重放
-    if (navigator.onLine) {
-      try {
-        const res = await fetch('/api/rounds', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          store.reset();
-          router.refresh();
-          return;
+    try {
+      if (navigator.onLine) {
+        try {
+          const res = await fetch('/api/rounds', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            store.reset();
+            router.refresh();
+            return;
+          }
+        } catch {
+          // 落到 outbox
         }
-      } catch {
-        // 落到 outbox
       }
+      enqueue(payload);
+      store.reset();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-    enqueue(payload);
-    store.reset();
   }
 
   return (
-    <div className="space-y-3">
-      {/* 顶部常驻累计 */}
+    <div className="space-y-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
       <div className="grid grid-cols-4 gap-2 rounded-xl border border-[var(--border)] p-2 text-center text-xs">
         <Stat label="局数" value={overview.roundCount} />
         <Stat label="投入" value={overview.totalBet} />
         <Stat label="中奖" value={overview.totalWin} />
         <Stat label="净盈亏" value={overview.totalWin - overview.totalBet} accent />
       </div>
-
       <PhaseBadge estimate={phase} />
 
-      {/* 步骤指示（含步骤名，省去独立标题行） */}
-      <div className="flex items-center gap-1">
-        {STEP_TITLES.map((t, i) => (
-          <div key={t} className="flex-1">
-            <div
-              className={`h-1 rounded-full ${i <= step ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'}`}
-            />
-            <p className={`mt-1 text-[10px] ${i === step ? 'text-[var(--fg)]' : 'text-[var(--muted)]'}`}>
-              {t}
+      <Card className="space-y-2">
+        <h2 className="font-semibold">倍率与亮灯</h2>
+        <MultiplierPicker value={multiplier} onChange={store.setMultiplier} />
+        {multiplier ? (
+          <>
+            <p className="text-sm text-[var(--muted)]">
+              最多选 {litMax} 个亮灯通道（已选 {litHoles.length}/{litMax}），选 1 个即可录入
+              {litHoles.length === litMax && ' · 已选满，取消已选可更换'}
             </p>
-          </div>
-        ))}
-      </div>
+            <HoleBoard mode="lit" value={litHoles} onChange={(hole) => store.toggleLitHole(hole, litMax)} maxSelect={litMax} />
+          </>
+        ) : <p className="text-sm text-[var(--muted)]">请先选择倍率，再选择亮灯通道。</p>}
+      </Card>
 
-      {step === 0 && (
-        <>
-          <MultiplierPicker value={multiplier} onChange={store.setMultiplier} />
-          {multiplier && (
-            <>
-              <p className="text-sm text-[var(--muted)]">
-                最多选 {litMax} 个亮灯通道（已选 {litHoles.length}/{litMax}），选 1 个即可继续
-                {litHoles.length === litMax && ' · 已选满，取消已选可更换'}
-              </p>
-              <HoleBoard
-                mode="lit"
-                value={litHoles}
-                onChange={(hole) => store.toggleLitHole(hole, litMax)}
-                maxSelect={litMax}
-              />
-            </>
-          )}
-        </>
-      )}
+      <Card className="space-y-3">
+        <h2 className="font-semibold">发力建议与加注</h2>
+        {recData ? (
+          <RecommendCard data={recData} totalBet={BASE_BET + extraBet} multiplier={multiplier ?? 1} />
+        ) : (
+          <p className="rounded-xl border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--muted)]">
+            {multiplier && litHoles.length > 0 ? '推荐加载中或暂不可用' : '选择倍率和亮灯后获取推荐'}
+          </p>
+        )}
+        <ExtraBetStepper value={extraBet} onChange={store.setExtraBet} suggestedTotalBet={suggestedTotalBet} />
+        <div className="space-y-1">
+          <p className="text-sm font-medium">实际发力</p>
+          <PowerPicker value={power} onChange={store.setPower} recommended={recMatchesContext ? store.recommendation?.thompsonPower : null} />
+        </div>
+      </Card>
 
-      {step === 1 && (
-        <>
-          {/* 推荐卡置顶：样本不足时该位置为占位提示 */}
-          {overview.roundCount < SAMPLE_THRESHOLD ? (
-            <p className="rounded-xl border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--muted)]">
-              再录 {SAMPLE_THRESHOLD - overview.roundCount} 局解锁发力推荐
-            </p>
-          ) : recData ? (
-            <RecommendCard
-              data={recData}
-              litHoles={litHoles}
-              totalBet={BASE_BET + extraBet}
-              multiplier={multiplier ?? 1}
-            />
-          ) : (
-            <p className="rounded-xl border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--muted)]">
-              推荐加载中…
-            </p>
-          )}
-
-          <ExtraBetStepper value={extraBet} onChange={store.setExtraBet} />
-
-          <PowerPicker
-            value={power}
-            onChange={(p) => {
-              store.setPower(p);
-              store.setStep(2);
-            }}
-            recommended={store.recommendation?.thompsonPower ?? null}
-          />
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          {landHole === null ? (
-            <>
-              <p className="text-sm text-[var(--muted)]">选择本局落点</p>
-              <HoleBoard mode="land" value={[]} onChange={store.setLandHole} />
-            </>
-          ) : (
-            <div className="space-y-3">
-              <div className="rounded-xl border border-[var(--border)] p-4 text-center">
-                <div
-                  className={`text-3xl font-bold ${
-                    isHit(landHole, litHoles) ? 'text-[var(--success)]' : 'text-[var(--muted)]'
-                  }`}
-                >
-                  {isHit(landHole, litHoles) ? '命中' : '未中'}
-                </div>
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  本局投入 {BASE_BET + extraBet} 珠 ·{' '}
-                  {isHit(landHole, litHoles)
-                    ? `奖励 ${computeReward(BASE_BET + extraBet, multiplier!, true)} 珠`
-                    : '无奖励'}
-                </p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  落点 {landHole} 号 · 亮灯 {litHoles.join(', ')}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <TouchButton variant="secondary" onClick={() => store.setLandHole(null)}>
-                  重选落点
-                </TouchButton>
-                <TouchButton block onClick={submit}>
-                  提交本局
-                </TouchButton>
-              </div>
+      <Card className="space-y-2 px-1.5">
+        <h2 className="font-semibold">12 通道概率与实际落点</h2>
+        <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
+          <span>★ 亮灯通道</span><span>落点框 = 当前实际落点</span>
+        </div>
+        <HoleBoard
+          mode="map"
+          value={landHole === null ? [] : [landHole]}
+          onChange={store.setLandHole}
+          litHoles={litHoles}
+          probabilities={recData?.channelProb?.length === 12 ? recData.channelProb : undefined}
+        />
+        {recData?.channelProb?.length !== 12 ? (
+          <p className="text-sm text-[var(--muted)]">本机概率暂不可用；仍可在通道图选择实际落点。</p>
+        ) : (
+          <p className="text-xs text-[var(--muted)]">通道数字下方为当前推荐对应的落点概率。</p>
+        )}
+        {landHole !== null && multiplier && (
+          <section aria-label="本局结果" className="rounded-xl border border-[var(--border)] p-3 text-center" aria-live="polite">
+            <div className={`text-2xl font-bold ${isHit(landHole, litHoles) ? 'text-[var(--success)]' : 'text-[var(--muted)]'}`}>
+              {isHit(landHole, litHoles) ? '命中' : '未中'}
             </div>
-          )}
-        </>
-      )}
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              落点 {landHole} 号 · 本局投入 {BASE_BET + extraBet} 珠 · 奖励 {computeReward(BASE_BET + extraBet, multiplier, isHit(landHole, litHoles))} 珠
+            </p>
+            <p className="mt-1 text-xs text-[var(--muted)]">亮灯 {litHoles.join('、')}</p>
+          </section>
+        )}
+      </Card>
 
-      {step === 0 && (
-        <TouchButton
-          block
-          onClick={() => store.setStep(1)}
-          disabled={!multiplier || litHoles.length === 0}
-        >
-          确定
-        </TouchButton>
-      )}
-      {step > 0 && (
-        <TouchButton variant="secondary" block onClick={() => store.setStep((step - 1) as EntryStep)}>
-          上一步
-        </TouchButton>
-      )}
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 pt-2 pb-2 backdrop-blur">
+        <div className="mx-auto max-w-2xl space-y-1">
+          <p className="text-center text-xs text-[var(--muted)]" aria-live="polite">
+            {!multiplier ? '还缺倍率' : !litHoles.length ? '还缺亮灯通道' : !power ? '还缺实际发力' : landHole === null ? '还缺实际落点' : '录入信息完整，可以提交'}
+          </p>
+          <TouchButton block loading={submitting} disabled={!multiplier || !litHoles.length || !power || landHole === null} onClick={submit}>
+            提交本局
+          </TouchButton>
+        </div>
+      </div>
     </div>
   );
 }

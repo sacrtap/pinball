@@ -35,25 +35,23 @@ test.describe('录入流', () => {
     await page.click('button:has-text("开始新对局")');
     await expect(page).toHaveURL(/\/session\/.+\/play/, { timeout: 15_000 });
 
-    // 录 3 局：倍率2 → 亮灯5 → 点「确定」→ 发力（选完自动前进）→ 落点 → 判定同屏 → 提交
+    // 录 3 局：所有录入控件同页可见，落点直接在概率通道图选择。
     for (let i = 0; i < 3; i += 1) {
+      await expect(page.getByRole('heading', { name: '倍率与亮灯' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '发力建议与加注' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '12 通道概率与实际落点' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '确定' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '上一步' })).toHaveCount(0);
+      await expect(page.getByText('本机概率暂不可用')).toBeVisible();
       await page.click('button:has-text("2×")');
       for (const hole of [1, 2, 3, 4, 5]) {
-        await page.click(`button[aria-label="亮灯 ${hole} 号洞"]`);
+        await page.click(`button[aria-label="亮灯 ${hole} 号"]`);
       }
-      await page.click('button:has-text("确定")'); // → 发力与加注（亮灯选满后显式确认）
-      // 步骤断言用「当前步骤独有控件」而非标题文本：afe0758 删掉 "N/3 标题" 后
-      // 旧标题断言全部失效（漂移），控件存在性同时验证了步骤与渲染完整性
-      // step1 独有：加注数字键盘（step0/step2 均不存在）
-      await expect(page.locator('button[aria-label="清空"]')).toBeVisible({ timeout: 10_000 });
       await page.click('button:has-text("小力")');
-      // step2 独有：落点态洞位板（aria-label 前缀「落点」）
-      await expect(page.locator('button[aria-label="落点 3 号洞"]')).toBeVisible();
-      await page.click('button[aria-label="落点 3 号洞"]');
-      await expect(page.locator('text=命中')).toBeVisible();
+      await page.click('button[aria-label^="通道 3 号"]');
+      await expect(page.getByText('命中', { exact: true })).toBeVisible();
       await page.click('button:has-text("提交本局")');
-      // 软重置回 step0：亮灯态洞位板重新出现
-      await expect(page.locator('button[aria-label="亮灯 1 号洞"]')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('button[aria-label="亮灯 1 号"]')).toBeVisible({ timeout: 10_000 });
     }
 
     // 校验累计：3 局（Stat 结构：label 文本节点的下一个兄弟 div）
@@ -85,16 +83,13 @@ test.describe('录入流', () => {
     for (let i = 0; i < 2; i += 1) {
       await page.click('button:has-text("2×")');
       for (const hole of [1, 2, 3, 4, 5]) {
-        await page.click(`button[aria-label="亮灯 ${hole} 号洞"]`);
+        await page.click(`button[aria-label="亮灯 ${hole} 号"]`);
       }
-      await page.click('button:has-text("确定")');
-      await expect(page.locator('button[aria-label="清空"]')).toBeVisible({ timeout: 10_000 });
       await page.click('button:has-text("小力")');
-      await expect(page.locator('button[aria-label="落点 3 号洞"]')).toBeVisible();
-      await page.click('button[aria-label="落点 3 号洞"]');
-      await expect(page.locator('text=命中')).toBeVisible();
+      await page.click('button[aria-label^="通道 3 号"]');
+      await expect(page.getByText('命中', { exact: true })).toBeVisible();
       await page.click('button:has-text("提交本局")');
-      await expect(page.locator('button[aria-label="亮灯 1 号洞"]')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('button[aria-label="亮灯 1 号"]')).toBeVisible({ timeout: 10_000 });
     }
 
     // 暂存提示
@@ -110,8 +105,7 @@ test.describe('录入流', () => {
     await expect(stat.locator('+ div')).toHaveText('2', { timeout: 15_000 });
   });
 
-  // 回归：自动前进 effect 曾让 step1「上一步」被立即弹回（用户报告：无法返回上一页）
-  test('step1 上一步 → 停留 step0 且亮灯保留，未选满也能继续', async ({ page, request }) => {
+  test('单页录入保留亮灯上限、取消恢复和未选满录入', async ({ page, request }) => {
     const reg = await request.post('/api/test/register', { data: { email, password } });
     expect(reg.ok()).toBeTruthy();
     await page.goto('/login');
@@ -124,34 +118,54 @@ test.describe('录入流', () => {
     await page.fill('input >> nth=0', `E2E-${stamp}-C`);
     await page.click('button:has-text("创建机台")');
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
-
     await page.click(`text=E2E-${stamp}-C`);
     await page.click('button:has-text("开始新对局")');
     await expect(page).toHaveURL(/\/session\/.+\/play/, { timeout: 15_000 });
 
-    // step0：倍率 2× + 乱序选满 5 个（达上限）→ 「确定」→ step1
+    const { promise: firstRequest, resolve: firstStarted } = Promise.withResolvers<void>();
+    const { promise: secondRequest, resolve: secondStarted } = Promise.withResolvers<void>();
+    const { promise: holdFirst, resolve: releaseFirst } = Promise.withResolvers<void>();
+    const { promise: firstResponse, resolve: firstFinished } = Promise.withResolvers<void>();
+    await page.route('**/api/recommend', async (route) => {
+      const body = route.request().postDataJSON() as { litHoles: number[] };
+      const power = body.litHoles.length === 1 ? 'low' : 'mid';
+      if (body.litHoles.length === 1) {
+        firstStarted();
+        await holdFirst;
+      } else if (body.litHoles.length === 2) {
+        secondStarted();
+      }
+      await route.fulfill({
+        json: {
+          thompsonPower: power,
+          argmaxPower: power,
+          bestArmProb: power === 'low' ? [0.7, 0.2, 0.1] : [0.2, 0.6, 0.2],
+          degraded: false,
+          channelProb: Array(12).fill(1 / 12),
+          litHitProb: 0.2,
+        },
+      });
+      if (body.litHoles.length === 1) firstFinished();
+    });
+
     await page.click('button:has-text("2×")');
-    for (const hole of [1, 3, 6, 11, 5]) {
-      await page.click(`button[aria-label="亮灯 ${hole} 号洞"]`);
+    await page.click('button[aria-label="亮灯 1 号"]');
+    await firstRequest;
+    await page.click('button[aria-label="亮灯 3 号"]');
+    await secondRequest;
+    await expect(page.getByRole('button', { name: /中力.*推荐/ })).toBeVisible();
+    releaseFirst();
+    await firstResponse;
+    await expect(page.getByRole('button', { name: /中力.*推荐/ })).toBeVisible();
+    for (const hole of [6, 11, 5]) {
+      await page.click(`button[aria-label="亮灯 ${hole} 号"]`);
     }
-    await page.click('button:has-text("确定")');
-    await expect(page.locator('button[aria-label="清空"]')).toBeVisible({ timeout: 10_000 });
-
-    // step1 点「上一步」→ 必须停留 step0（曾因亮灯仍满被 effect 弹回）
-    await page.click('button:has-text("上一步")');
-    await expect(page.locator('button[aria-label="清空"]')).toHaveCount(0); // step1 控件已消失
-    await expect(page.locator('text=最多选 5 个亮灯通道（已选 5/5）')).toBeVisible();
-    await expect(page.locator('button[aria-label="亮灯 1 号洞"][aria-pressed="true"]')).toBeVisible();
-    await expect(page.locator('button:has-text("2×")[aria-pressed="true"]')).toBeVisible();
-
-    // 上限语义：选满后未选中的洞位显式禁用（保留可点击外观却静默忽略才是缺陷）
-    await expect(page.locator('button[aria-label^="亮灯 12 号洞"]')).toBeDisabled();
-
-    // 取消一个亮灯 → 未选满仍可前进（数量区间 1..5，不是必须 5 个）
-    await page.click('button[aria-label="亮灯 1 号洞"]');
-    await expect(page.locator('button[aria-label^="亮灯 12 号洞"]')).toBeEnabled();
-    await expect(page.locator('button:has-text("确定")')).toBeEnabled();
-    await page.click('button:has-text("确定")');
-    await expect(page.locator('button[aria-label="清空"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('button[aria-label^="亮灯 12 号"]')).toBeDisabled();
+    await page.click('button[aria-label="亮灯 1 号"]');
+    await expect(page.locator('button[aria-label^="亮灯 12 号"]')).toBeEnabled();
+    await page.click('button:has-text("小力")');
+    await page.click('button[aria-label^="通道 3 号"]');
+    await expect(page.getByRole('region', { name: '本局结果' }).getByText('命中', { exact: true })).toBeVisible();
+    await expect(page.getByText('本局投入 5 珠 · 奖励 10 珠')).toBeVisible();
   });
 });

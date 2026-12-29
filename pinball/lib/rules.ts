@@ -66,6 +66,26 @@ export const PHASE_CONFIDENCE_THRESHOLD = 0.8;
 /** 阶段估计：Beta-Binomial 弱先验强度 κ */
 export const PHASE_PRIOR_STRENGTH = 10;
 
+/** 阶段估计：动态中奖率与连败计算使用的历史窗口（局） */
+export const PHASE_HISTORY_WINDOW = 200;
+
+/** 阶段估计：动态中奖率指数衰减半衰期（局） */
+export const PHASE_DECAY_HALF_LIFE = 20;
+
+/** 阶段估计：配置中奖率对应的参考亮灯数（LIT_COUNT 均值 = (5+4+3+2+1)/5） */
+export const PHASE_REFERENCE_LIT = 3;
+
+/** 阶段估计：三信号融合权重（和 = 1） */
+export const PHASE_W_HIT = 0.5;
+export const PHASE_W_GAP = 0.2;
+export const PHASE_W_RETURN = 0.3;
+
+/** 阶段估计：分数 → 概率 logistic 斜率 */
+export const PHASE_LOGIT_K = 4;
+
+/** 阶段估计：阶段判定分数阈值（±） */
+export const PHASE_SCORE_THRESHOLD = 0.3;
+
 import type { Multiplier } from '@/lib/types';
 
 /** 亮灯通道数 */

@@ -17,23 +17,12 @@ export interface Recommendation {
   prior?: { channelProb: number[] };
 }
 
-/**
- * step1 置顶推荐卡（常驻，非抽屉）：
- * 推荐档位 + 三档概率 + 亮灯联合命中/中奖奖励（与概率条同行）+ 12 通道热力条（红点标亮灯）。
- */
-export function RecommendCard({
-  data,
-  litHoles,
-  totalBet,
-  multiplier,
-}: {
+/** 当前上下文对应的发力推荐与概率摘要。通道图由 EntryWizard 统一呈现。 */
+export function RecommendCard({ data, totalBet, multiplier }: {
   data: Recommendation;
-  litHoles: number[];
   totalBet: number;
   multiplier: number;
 }) {
-  const probs = data.channelProb ?? data.prior?.channelProb ?? [];
-  const maxP = Math.max(...probs, 1e-9);
   const hitProb = data.litHitProb ?? 0;
   // 「返还」展示中奖奖励（投入×倍率，整数珠数）——单局只有中奖/不中奖两种结果，
   // 奖励是离散值而非概率加权期望，避免小数让用户困惑。
@@ -112,55 +101,6 @@ export function RecommendCard({
         </dl>
       </div>
 
-      {probs.length === 12 && (
-        <div>
-          <div className="flex items-baseline justify-between text-[10px] text-[var(--muted)]">
-            <span>
-              12 通道落点概率
-              {data.thompsonPower ? `（${POWER_LABEL[data.thompsonPower]}）` : ''}
-            </span>
-            <span className="flex items-center gap-1">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--error)]" />
-              亮灯
-            </span>
-          </div>
-          <div className="mt-1 grid grid-cols-12 gap-0.5">
-            {probs.map((p, i) => {
-              const lit = litHoles.includes(i + 1);
-              return (
-                <div key={i} className="flex flex-col items-center gap-0.5">
-                  <span
-                    aria-hidden
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ background: lit ? 'var(--error)' : 'transparent' }}
-                  />
-                  <div
-                    className="w-full rounded-sm"
-                    style={{
-                      height: `${Math.max(3, (p / maxP) * 30)}px`,
-                      background: lit ? 'var(--accent)' : 'var(--muted)',
-                      opacity: lit ? 1 : 0.3 + (p / maxP) * 0.5,
-                    }}
-                    title={`${i + 1} 号洞 ${(p * 100).toFixed(1)}%${lit ? '（亮灯）' : ''}`}
-                  />
-                  <span
-                    className={`text-[8px] font-bold tabular-nums ${
-                      lit ? 'text-[var(--accent)]' : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {p < 0.001 ? '0' : (p * 100).toFixed(1)}
-                  </span>
-                  <span className="text-[8px] tabular-nums text-[var(--muted)]">{i + 1}</span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-1 text-[10px] text-[var(--muted)]">
-            柱下数字为该通道落点概率；亮灯通道 {litHoles.join('、')} 之和 = 命中{' '}
-            {(hitProb * 100).toFixed(1)}%
-          </p>
-        </div>
-      )}
     </section>
   );
 }
