@@ -6,6 +6,8 @@ import { useEntryStore, type EntryStep } from '@/lib/stores/entry-store';
 import { BASE_BET, LIT_COUNT, SAMPLE_THRESHOLD, computeReward, isHit } from '@/lib/rules';
 import { enqueue } from '@/lib/offline/outbox';
 import { TouchButton } from '@/components/ui/TouchButton';
+import { PhaseBadge } from '@/components/machine/PhaseBadge';
+import type { PhaseEstimate } from '@/lib/predict/phase';
 import { MultiplierPicker } from './MultiplierPicker';
 import { HoleBoard } from './HoleBoard';
 import { ExtraBetStepper } from './ExtraBetStepper';
@@ -29,10 +31,12 @@ export function EntryWizard({
   sessionId,
   machineId,
   overview,
+  phase,
 }: {
   sessionId: string;
   machineId: string;
   overview: SessionOverview;
+  phase: PhaseEstimate;
 }) {
   const store = useEntryStore();
   const router = useRouter();
@@ -121,6 +125,8 @@ export function EntryWizard({
         <Stat label="中奖" value={overview.totalWin} />
         <Stat label="净盈亏" value={overview.totalWin - overview.totalBet} accent />
       </div>
+
+      <PhaseBadge estimate={phase} />
 
       {/* 步骤指示（含步骤名，省去独立标题行） */}
       <div className="flex items-center gap-1">

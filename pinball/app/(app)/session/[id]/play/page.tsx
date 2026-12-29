@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
+import { estimatePhase } from '@/lib/predict/phase';
+import { PHASE_WINDOW } from '@/lib/rules';
 import { EntryWizard } from '@/components/entry/EntryWizard';
 import { EntrySync } from '@/components/entry/EntrySync';
 
@@ -15,7 +17,9 @@ export default async function SessionPlayPage({ params }: { params: Promise<{ id
   const data = await withTenant(session.tenantId, async (tx) => {
     const s = await repo.getSession(tx, id);
     if (!s) return null;
-    return { session: s };
+    const machine = await repo.getMachine(tx, s.machineId);
+    const rounds = await repo.listRecentRoundsForPhase(tx, s.machineId, PHASE_WINDOW);
+    return { session: s, phase: estimatePhase(rounds, machine?.winProbability ?? null) };
   });
   if (!data) notFound();
 
@@ -26,6 +30,7 @@ export default async function SessionPlayPage({ params }: { params: Promise<{ id
       <EntryWizard
         sessionId={data.session.id}
         machineId={data.session.machineId}
+        phase={data.phase}
         overview={{
           roundCount: data.session.roundCount,
           totalBet: data.session.totalBet,

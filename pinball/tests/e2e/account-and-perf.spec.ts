@@ -85,6 +85,7 @@ test.describe('账号与响应性', () => {
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
     await page.getByRole('link', { name: machineCode }).click();
     await expect(page.getByText('机台配置中奖率 37.5%')).toBeVisible();
+    await expect(page.getByText('当前阶段：样本不足')).toBeVisible();
     await page.goto('/');
     // 计数 DELETE 请求
     let deleteCount = 0;

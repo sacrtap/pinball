@@ -2,7 +2,10 @@ import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
+import { estimatePhase } from '@/lib/predict/phase';
+import { PHASE_WINDOW } from '@/lib/rules';
 import { NewSessionButton } from '@/components/session/NewSessionButton';
+import { PhaseBadge } from '@/components/machine/PhaseBadge';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +18,13 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
     const machine = await repo.getMachine(tx, id);
     if (!machine) return null;
     const sessions = await repo.listSessions(tx, id);
-    return { machine, sessions };
+    const rounds = await repo.listRecentRoundsForPhase(tx, id, PHASE_WINDOW);
+    return { machine, sessions, rounds };
   });
   if (!data) notFound();
 
   const totalRounds = data.sessions.reduce((s, x) => s + x.roundCount, 0);
+  const phase = estimatePhase(data.rounds, data.machine.winProbability);
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-5 space-y-4">
@@ -33,6 +38,8 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
           <p className="text-sm text-[var(--muted)]">机台配置中奖率 {data.machine.winProbability}%</p>
         )}
       </header>
+
+      <PhaseBadge estimate={phase} />
 
       <NewSessionButton machineId={data.machine.id} />
 
