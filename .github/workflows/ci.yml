@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pinball_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pinball_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://pinball_app:pinball_app_dev@127.0.0.1:5432/pinball_test?schema=public
+      DIRECT_DATABASE_URL: postgresql://pinball_app:pinball_app_dev@127.0.0.1:5432/pinball_test?schema=public
+      AUTH_SECRET: ci-test-secret-not-for-production
+      NEXTAUTH_URL: http://localhost:8477
+      AUTH_URL: http://localhost:8477
+      EMAIL_MODE: console
+      ENABLE_TEST_ROUTES: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pinball/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: pinball
+        run: pnpm install --frozen-lockfile
+
+      - name: Initialize database roles
+        working-directory: pinball
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d pinball_test -v ON_ERROR_STOP=1 -f prisma/sql/01-app-role.sql
+
+      - name: Apply migrations
+        working-directory: pinball
+        run: pnpm exec prisma migrate deploy
+
+      - name: Grant table privileges
+        working-directory: pinball
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d pinball_test -v ON_ERROR_STOP=1 -f prisma/sql/01-app-role.sql
+
+      - name: Lint
+        working-directory: pinball
+        run: pnpm lint
+
+      - name: Typecheck
+        working-directory: pinball
+        run: pnpm typecheck
+
+      - name: Test
+        working-directory: pinball
+        run: pnpm test
+
+      - name: Build
+        working-directory: pinball
+        run: pnpm build

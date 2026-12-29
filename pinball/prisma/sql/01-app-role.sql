@@ -27,6 +27,8 @@ BEGIN
 END
 $$;
 GRANT USAGE ON SCHEMA public TO pinball_app;
+-- PG15+ 默认撤销 public schema 的 CREATE；迁移由 pinball_app 执行需显式授予
+GRANT CREATE ON SCHEMA public TO pinball_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pinball_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pinball_app;
 
@@ -54,6 +56,13 @@ END
 $$;
 GRANT USAGE ON SCHEMA public TO pinball_agg;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO pinball_agg;
-GRANT INSERT, UPDATE ON "GlobalPrior" TO pinball_agg;
+-- 空库（Docker initdb / CI 首次执行）尚无 GlobalPrior，存在时才授权
+DO $$
+BEGIN
+  IF to_regclass('public."GlobalPrior"') IS NOT NULL THEN
+    EXECUTE 'GRANT INSERT, UPDATE ON "GlobalPrior" TO pinball_agg';
+  END IF;
+END
+$$;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT ON TABLES TO pinball_agg;
