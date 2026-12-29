@@ -20,8 +20,12 @@ $$;
 
 -- 表级读写权限（迁移建表后执行；此处幂等授权语句对后续新表同样适用，
 -- 每次 migrate deploy 后重跑本脚本即可）。
--- 注意：使用 current_database() 而非硬编码库名，兼容 pinball_dev / pinball / pinball_test 等。
-GRANT CONNECT ON DATABASE current_database() TO pinball_app;
+-- 注意：GRANT 的库名不能直接写 current_database()，用动态 SQL 兼容各库名
+DO $$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO pinball_app', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO pinball_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pinball_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pinball_app;
@@ -43,7 +47,11 @@ BEGIN
 END
 $$;
 
-GRANT CONNECT ON DATABASE current_database() TO pinball_agg;
+DO $$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO pinball_agg', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO pinball_agg;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO pinball_agg;
 GRANT INSERT, UPDATE ON "GlobalPrior" TO pinball_agg;
