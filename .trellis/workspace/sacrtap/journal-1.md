@@ -73,3 +73,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 4: 结合中奖概率的机台阶段估计
+<!-- trellis-session: v=2 fp=c0b3224785e8388c -->
+
+**Date**: 2026-12-29
+**Task**: 结合中奖概率的机台阶段估计
+**Branch**: `feat/machine-phase-estimate`
+
+### Summary
+
+新增基于最近 20 局命中率与机台配置中奖率的 Beta-Binomial 阶段估计（吐珠/吞珠/震荡/样本不足），提供 GET /api/machines/[id]/phase，并在机台详情页与录入页展示阶段徽章；补充纯函数与隔离集成测试及 E2E 断言。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `909036f` | feat(machine): 结合配置中奖率估计机台阶段 |
+
+### Status
+
+[OK] **Completed**
