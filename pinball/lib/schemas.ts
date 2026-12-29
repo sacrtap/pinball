@@ -9,6 +9,7 @@ export const MachineSchema = z.object({
   venue: z.string().max(128).optional().nullable(),
   holeCount: z.number().int().min(1).max(64).default(HOLE_COUNT),
   holeNumbering: z.enum(['ltr', 'rtl']).default('ltr'),
+  winProbability: z.number().min(0).max(100).optional().nullable(),
 });
 
 /** Session 创建 */

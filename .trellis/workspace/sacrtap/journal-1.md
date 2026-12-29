@@ -51,3 +51,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 3: 机台可选中奖概率配置
+<!-- trellis-session: v=2 fp=0890eb0d755b92cf -->
+
+**Date**: 2026-12-29
+**Task**: 机台可选中奖概率配置
+**Branch**: `feat/machine-win-probability`
+
+### Summary
+
+为 Machine 新增可选 winProbability（0-100%）字段与迁移，创建表单/API 校验、详情页展示，补充 schema/持久化测试与 E2E 断言；E2E 6 项通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `29b5eee` | feat(machine): 机台支持可选配置整机单局中奖率 |
+
+### Status
+
+[OK] **Completed**

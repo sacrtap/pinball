@@ -74,6 +74,8 @@ pinball/
 └─ Dockerfile / docker-compose.yml   # app + postgres + pgbouncer
 ```
 
+机台可选配置 `winProbability` 保存整机单局中奖率（百分数，0–100）；值仅在机台资料中展示，不参与发力推荐或落点后验。
+
 ## 3. 多租户与认证设计（核心）
 
 ### 3.1 认证流

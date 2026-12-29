@@ -11,6 +11,7 @@ export function MachineForm() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [venue, setVenue] = useState('');
+  const [winProbability, setWinProbability] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -21,12 +22,18 @@ export function MachineForm() {
     const res = await fetch('/api/machines', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, name: name || null, venue: venue || null, holeCount: HOLE_COUNT }),
+      body: JSON.stringify({
+        code,
+        name: name || null,
+        venue: venue || null,
+        holeCount: HOLE_COUNT,
+        winProbability: winProbability === '' ? null : Number(winProbability),
+      }),
     });
     setLoading(false);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error === 'INVALID_INPUT' ? '请检查输入（编号必填）' : '创建失败');
+      setError(data.error === 'INVALID_INPUT' ? '请检查机台编号和中奖率范围' : '创建失败');
       return;
     }
     router.push('/');
@@ -55,6 +62,20 @@ export function MachineForm() {
           value={venue}
           onChange={(e) => setVenue(e.target.value)}
         />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-sm text-[var(--muted)]">整机单局中奖率（%）</span>
+        <Input
+          type="number"
+          min={0}
+          max={100}
+          step="any"
+          inputMode="decimal"
+          value={winProbability}
+          onChange={(e) => setWinProbability(e.target.value)}
+          aria-describedby="win-probability-help"
+        />
+        <span id="win-probability-help" className="text-xs text-[var(--muted)]">可留空；仅作为机台配置资料，不影响推荐结果。</span>
       </label>
       {error && <p className="text-sm text-[var(--error)]">{error}</p>}
       <TouchButton type="submit" block loading={loading}>

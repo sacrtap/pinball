@@ -67,9 +67,10 @@ model Machine {
   code          String
   name          String?
   venue         String?
-  holeCount     Int      @default(12)
-  holeNumbering String   @default("ltr")
-  createdAt     DateTime @default(now())
+  holeCount      Int      @default(12)
+  holeNumbering  String   @default("ltr")
+  winProbability Float?
+  createdAt      DateTime @default(now())
 
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   sessions   Session[]

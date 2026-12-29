@@ -29,6 +29,9 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
           {data.machine.venue ? `${data.machine.venue} · ` : ''}
           {data.machine.holeCount} 洞 · 累计 {totalRounds} 局
         </p>
+        {data.machine.winProbability !== null && (
+          <p className="text-sm text-[var(--muted)]">机台配置中奖率 {data.machine.winProbability}%</p>
+        )}
       </header>
 
       <NewSessionButton machineId={data.machine.id} />
