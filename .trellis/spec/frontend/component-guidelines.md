@@ -75,6 +75,12 @@ fetch 进行中一律 `loading`/`disabled` 或 `if (busy) return` 守卫。删�
 
 `TouchButton` 已有 6 个消费者时，正确动作是**给它加 `size`/`loading`**，而不是新建 `Button` 再迁移 6 处。动手前先 `grep` 消费者数量再决定扩展还是替换。
 
+### 页面固定操作栏避让全局底部导航
+
+应用内页面的 `BottomNav` 固定占用底部 `3.5rem`。页面级固定提交栏应将 `bottom` 设在导航上方，并计入 `safe-area-inset-bottom`；可滚动内容同时预留足够的底部 padding，使最后一项能滚到固定栏上方。不要只移动固定栏而不预留内容空间，否则末尾控件会被遮住。
+
+验收时用移动端视口确认提交栏与导航矩形不重叠，且页面末尾控件可滚动到提交栏上方。
+
 ## Common Mistakes
 
 <!-- Component-related mistakes your team has made -->

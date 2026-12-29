@@ -84,8 +84,9 @@ test.describe('账号与响应性', () => {
     await page.click('button:has-text("创建机台")');
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
     await page.getByRole('link', { name: machineCode }).click();
-    await expect(page.getByText('每局中奖率 37.5%')).toBeVisible();
+    await expect(page.getByText('每局中奖率 37.5%（每 10 局约中 3.75 局）')).toBeVisible();
     await expect(page.getByText('当前阶段：样本不足')).toBeVisible();
+    await expect(page.getByText('本局中奖率')).toBeVisible();
     await page.goto('/');
     // 计数 DELETE 请求
     let deleteCount = 0;

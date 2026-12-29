@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
 import { estimatePhase } from '@/lib/predict/phase';
-import { PHASE_WINDOW } from '@/lib/rules';
+import { PHASE_HISTORY_WINDOW } from '@/lib/rules';
 import { formatExpectedHits } from '@/lib/labels';
 import { NewSessionButton } from '@/components/session/NewSessionButton';
 import { PhaseBadge } from '@/components/machine/PhaseBadge';
@@ -19,7 +19,7 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
     const machine = await repo.getMachine(tx, id);
     if (!machine) return null;
     const sessions = await repo.listSessions(tx, id);
-    const rounds = await repo.listRecentRoundsForPhase(tx, id, PHASE_WINDOW);
+    const rounds = await repo.listRecentRoundsForPhase(tx, id, PHASE_HISTORY_WINDOW);
     return { machine, sessions, rounds };
   });
   if (!data) notFound();
