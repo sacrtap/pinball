@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 2
-- **Last Active**: 2026-10-29
+- **Total Sessions**: 3
+- **Last Active**: 2026-12-29
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~53 | Active |
+| `journal-1.md` | ~75 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 3 | 2026-12-29 | 机台可选中奖概率配置 | `29b5eee` | `feat/machine-win-probability` |
 | 2 | 2026-10-29 | 统计页落点热力图与预测链路修复 | `059be7f33c21514e52599014e706b238c995d748` | `feat/stats-heatmap-predict-link` |
 | 1 | 2026-10-28 | Git 提交推送 + Trellis 收尾归档 | `f299e53`, `be85bcf`, `afe0758` | `feat/pinball-full-stack` |
 <!-- @@@/auto:session-history -->
