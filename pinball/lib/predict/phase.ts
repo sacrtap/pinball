@@ -145,6 +145,23 @@ function clamp(x: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, x));
 }
 
+/** 指数衰减 Beta-Binomial 后验均值（history 约定最新在前） */
+function dynamicWinRate(history: PhaseRound[], p0: number): { winRate: number; effectiveN: number } {
+  const lambda = Math.pow(0.5, 1 / PHASE_DECAY_HALF_LIFE);
+  let weightedHits = 0;
+  let weightedMisses = 0;
+  let effectiveN = 0;
+  for (let t = 0; t < history.length; t += 1) {
+    const w = Math.pow(lambda, t);
+    effectiveN += w;
+    if (history[t].hit) weightedHits += w;
+    else weightedMisses += w;
+  }
+  const alphaDyn = Math.max(PHASE_PRIOR_STRENGTH * p0 + weightedHits, 1e-6);
+  const betaDyn = Math.max(PHASE_PRIOR_STRENGTH * (1 - p0) + weightedMisses, 1e-6);
+  return { winRate: alphaDyn / (alphaDyn + betaDyn), effectiveN };
+}
+
 /**
  * 估计当前阶段。rounds 约定按时间倒序（最新在前）；阶段取最近 PHASE_WINDOW 局，
  * 动态中奖率与连败取最近 PHASE_HISTORY_WINDOW 局。
@@ -170,19 +187,7 @@ export function estimatePhase(
   const baselineSource: PhaseEstimate['baselineSource'] = configured ? 'configured' : 'uniform';
 
   // 动态本局中奖率：指数衰减 Beta-Binomial 后验均值（先验 κ·p0）
-  const lambda = Math.pow(0.5, 1 / PHASE_DECAY_HALF_LIFE);
-  let weightedHits = 0;
-  let weightedMisses = 0;
-  let effectiveN = 0;
-  for (let t = 0; t < history.length; t += 1) {
-    const w = Math.pow(lambda, t);
-    effectiveN += w;
-    if (history[t].hit) weightedHits += w;
-    else weightedMisses += w;
-  }
-  const alphaDyn = Math.max(PHASE_PRIOR_STRENGTH * p0 + weightedHits, 1e-6);
-  const betaDyn = Math.max(PHASE_PRIOR_STRENGTH * (1 - p0) + weightedMisses, 1e-6);
-  const winRateNow = alphaDyn / (alphaDyn + betaDyn);
+  const { winRate: winRateNow, effectiveN } = dynamicWinRate(history, p0);
 
   // 条件化基准：按每局亮灯数调整期望命中概率（倍率 → 亮灯数 → 命中难度）
   const condP = (r: PhaseRound): number => {
@@ -315,4 +320,34 @@ export function estimatePhase(
     signals: { hit: sHit, gap: sGap, return: sReturn },
     powerStats,
   };
+}
+
+export interface WinRatePoint {
+  /** 0 = 初始值，1..N = 第 N 局录入后 */
+  round: number;
+  /** 实时本局中奖率（0–1） */
+  winRate: number;
+}
+
+/**
+ * 逐局实时中奖率序列（用于变化曲线）。
+ * rounds 约定按时间正序（旧→新）；返回包含 round=0 初始值，之后每局一个点。
+ * 每个点的计算口径与 estimatePhase 的 winRateNow 一致。
+ */
+export function estimateWinRateSeries(
+  rounds: PhaseRound[],
+  winProbability?: number | null,
+): WinRatePoint[] {
+  const configured = typeof winProbability === 'number' && Number.isFinite(winProbability);
+  const base = configured ? clamp(winProbability! / 100, 0, 1) : 0;
+  const points: WinRatePoint[] = [{ round: 0, winRate: base }];
+  for (let i = 0; i < rounds.length; i += 1) {
+    const window = rounds.slice(Math.max(0, i + 1 - PHASE_WINDOW), i + 1);
+    const p0 = configured
+      ? base
+      : window.reduce((s, r) => s + r.litHoles.length / HOLE_COUNT, 0) / window.length;
+    const history = rounds.slice(Math.max(0, i + 1 - PHASE_HISTORY_WINDOW), i + 1).reverse();
+    points.push({ round: i + 1, winRate: dynamicWinRate(history, p0).winRate });
+  }
+  return points;
 }
