@@ -141,7 +141,7 @@ export function EntryWizard({
       </div>
       <PhaseBadge estimate={phase} />
 
-      <Card className="space-y-2">
+      <Card className="space-y-2 px-1.5">
         <h2 className="font-semibold">倍率与亮灯</h2>
         <MultiplierPicker value={multiplier} onChange={store.setMultiplier} />
         {multiplier ? (
