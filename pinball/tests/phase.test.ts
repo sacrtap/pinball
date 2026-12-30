@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimatePhase, type PhaseRound } from '@/lib/predict/phase';
+import { estimatePhase, estimateWinRateSeries, type PhaseRound } from '@/lib/predict/phase';
 import { PHASE_WINDOW } from '@/lib/rules';
 
 /** 构造最新在前的窗口：前 hits 条命中，每局亮灯 litCount 个 */
@@ -85,6 +85,31 @@ describe('机台阶段统计估计', () => {
     const missRate = estimatePhase(withMiss, 30).winRateNow;
     expect(hitRate).toBeGreaterThan(missRate);
     expect(estimatePhase([], 30).winRateNow).toBeCloseTo(0.3, 6);
+  });
+
+  it('逐局实时中奖率序列：初始值为配置中奖率，末点与 estimatePhase 一致', () => {
+    const asc: PhaseRound[] = [
+      { hit: false, litHoles: [1, 2, 3], reward: 0, totalBet: 5, power: 'mid', multiplier: 2 },
+      { hit: true, litHoles: [1, 2, 3], reward: 10, totalBet: 5, power: 'mid', multiplier: 2 },
+      { hit: true, litHoles: [1, 2, 3], reward: 10, totalBet: 5, power: 'mid', multiplier: 2 },
+    ];
+    const series = estimateWinRateSeries(asc, 30);
+    expect(series).toHaveLength(4);
+    expect(series[0]).toEqual({ round: 0, winRate: 0.3 });
+    expect(series[1].winRate).toBeLessThan(0.3);
+    expect(series[3].winRate).toBeGreaterThan(0.3);
+    const desc = [...asc].reverse();
+    expect(series[3].winRate).toBeCloseTo(estimatePhase(desc, 30).winRateNow, 10);
+  });
+
+  it('未配置中奖率时逐局序列与 estimatePhase 口径一致', () => {
+    const asc: PhaseRound[] = makeRounds(12, 5, { litCount: 3 }).reverse();
+    const series = estimateWinRateSeries(asc, null);
+    expect(series[0].winRate).toBe(0);
+    expect(series[series.length - 1].winRate).toBeCloseTo(
+      estimatePhase([...asc].reverse(), null).winRateNow,
+      10,
+    );
   });
 
   it('旧局权重衰减：更早的未命中只轻微拉低本局中奖率', () => {

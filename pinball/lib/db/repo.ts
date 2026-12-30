@@ -187,3 +187,31 @@ export async function listRecentRoundsForPhase(
     },
   });
 }
+
+/** 全部对局（时间正序），用于逐局实时中奖率曲线 */
+export async function listRoundsForPhaseSeries(
+  tx: PrismaTransaction,
+  machineId: string,
+): Promise<
+  {
+    hit: boolean;
+    litHoles: number[];
+    reward: number;
+    totalBet: number;
+    power: string;
+    multiplier: number;
+  }[]
+> {
+  return tx.round.findMany({
+    where: { machineId },
+    orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
+    select: {
+      hit: true,
+      litHoles: true,
+      reward: true,
+      totalBet: true,
+      power: true,
+      multiplier: true,
+    },
+  });
+}

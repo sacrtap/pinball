@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db/prisma';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
-import { estimatePhase } from '@/lib/predict/phase';
+import { estimatePhase, estimateWinRateSeries } from '@/lib/predict/phase';
 import { PHASE_WINDOW } from '@/lib/rules';
 import { cleanDatabase } from './helpers/db';
 
@@ -67,5 +67,21 @@ describe('机台阶段查询与隔离', () => {
       repo.listRecentRoundsForPhase(tx, machineA, PHASE_WINDOW),
     );
     expect(rounds).toHaveLength(0);
+  });
+
+  it('逐局中奖率序列按时间正序返回全部局', async () => {
+    const rounds = await withTenant(tenantA, (tx) =>
+      repo.listRoundsForPhaseSeries(tx, machineA),
+    );
+    expect(rounds).toHaveLength(12);
+    expect(rounds[0].hit).toBe(true);
+    expect(rounds[11].hit).toBe(false);
+    const series = estimateWinRateSeries(rounds, 30);
+    expect(series).toHaveLength(13);
+    expect(series[0].round).toBe(0);
+    expect(series[12].winRate).toBeCloseTo(
+      estimatePhase([...rounds].reverse(), 30).winRateNow,
+      10,
+    );
   });
 });

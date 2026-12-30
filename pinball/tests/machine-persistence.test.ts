@@ -24,4 +24,18 @@ describe('机台中奖率持久化', () => {
     expect(configured.winProbability).toBe(37.5);
     expect(unconfigured.winProbability).toBeNull();
   });
+
+  it('可修改与清空机台中奖率', async () => {
+    const machine = await withTenant(tenantId, (tx) =>
+      repo.createMachine(tx, { tenantId, code: 'M-3', winProbability: 10 }),
+    );
+    const updated = await withTenant(tenantId, (tx) =>
+      repo.updateMachine(tx, machine.id, { winProbability: 25 }),
+    );
+    expect(updated.winProbability).toBe(25);
+    const cleared = await withTenant(tenantId, (tx) =>
+      repo.updateMachine(tx, machine.id, { winProbability: null }),
+    );
+    expect(cleared.winProbability).toBeNull();
+  });
 });

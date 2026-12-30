@@ -2,11 +2,11 @@ import { notFound, redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
-import { estimatePhase } from '@/lib/predict/phase';
+import { estimatePhase, estimateWinRateSeries } from '@/lib/predict/phase';
 import { PHASE_HISTORY_WINDOW } from '@/lib/rules';
 import { formatExpectedHits } from '@/lib/labels';
 import { NewSessionButton } from '@/components/session/NewSessionButton';
-import { PhaseBadge } from '@/components/machine/PhaseBadge';
+import { WinRateTrend } from '@/components/machine/WinRateTrend';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,13 +19,17 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
     const machine = await repo.getMachine(tx, id);
     if (!machine) return null;
     const sessions = await repo.listSessions(tx, id);
-    const rounds = await repo.listRecentRoundsForPhase(tx, id, PHASE_HISTORY_WINDOW);
+    const rounds = await repo.listRoundsForPhaseSeries(tx, id);
     return { machine, sessions, rounds };
   });
   if (!data) notFound();
 
   const totalRounds = data.sessions.reduce((s, x) => s + x.roundCount, 0);
-  const phase = estimatePhase(data.rounds, data.machine.winProbability);
+  const phase = estimatePhase(
+    data.rounds.slice(-PHASE_HISTORY_WINDOW).reverse(),
+    data.machine.winProbability,
+  );
+  const winRateSeries = estimateWinRateSeries(data.rounds, data.machine.winProbability);
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-5 space-y-4">
@@ -43,9 +47,23 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
         )}
       </header>
 
-      <PhaseBadge estimate={phase} />
-
       <NewSessionButton machineId={data.machine.id} />
+
+      <section
+        aria-label="实时中奖率变化"
+        className="space-y-2 rounded-xl border border-[var(--border)] p-3"
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-medium text-[var(--muted)]">实时中奖率变化</h2>
+          <span className="text-xs text-[var(--muted)] tabular-nums">
+            当前 <span className="font-bold text-[var(--fg)]">{(phase.winRateNow * 100).toFixed(1)}%</span>
+          </span>
+        </div>
+        <WinRateTrend points={winRateSeries} />
+        <p className="text-[10px] text-[var(--muted)]">
+          实时中奖率基于最近 {phase.windowN} 局统计估计，不代表机台内部状态或未来结果
+        </p>
+      </section>
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium text-[var(--muted)]">对局记录</h2>
