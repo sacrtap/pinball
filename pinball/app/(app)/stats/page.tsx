@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
+import * as repo from '@/lib/db/repo';
 import {
   calibration,
   backtest,
@@ -13,29 +14,33 @@ import {
   type RoundLike,
 } from '@/lib/predict/evaluate';
 import { StatsCharts } from './StatsCharts';
+import { StatsFilter } from '@/components/stats/StatsFilter';
 
 export const dynamic = 'force-dynamic';
 
-export default async function StatsPage() {
+export default async function StatsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ machineId?: string; sessionId?: string }>;
+}) {
   const session = await auth();
   if (!session?.tenantId) redirect('/login');
+  const params = await searchParams;
 
-  const rounds = await withTenant(session.tenantId, (tx) =>
-    tx.round.findMany({
-      orderBy: { createdAt: 'asc' },
-      select: {
-        power: true,
-        multiplier: true,
-        hit: true,
-        totalBet: true,
-        reward: true,
-        litHoles: true,
-        landHole: true,
-        recommendedPower: true,
-        predictedHitProb: true,
-        createdAt: true,
-      },
-    }),
+  const { rounds, machines, sessions, machineId, sessionId } = await withTenant(
+    session.tenantId,
+    async (tx) => {
+      const machines = await repo.listMachines(tx);
+      // 归属校验：只接受本租户机台/Session 列表里存在的 ID，非法或越权参数静默回退上一级
+      const machineId = machines.find((m) => m.id === params.machineId)?.id ?? null;
+      const sessions = machineId ? await repo.listSessions(tx, machineId) : [];
+      const sessionId = sessions.find((s) => s.id === params.sessionId)?.id ?? null;
+      const rounds = await repo.listRoundsForStats(tx, {
+        machineId: machineId ?? undefined,
+        sessionId: sessionId ?? undefined,
+      });
+      return { rounds, machines, sessions, machineId, sessionId };
+    },
   );
 
   const typed: RoundLike[] = rounds.map((r) => ({
@@ -73,6 +78,20 @@ export default async function StatsPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-5 space-y-4">
       <h1 className="text-lg font-bold">复盘统计</h1>
+      <StatsFilter
+        machines={machines.map((m) => ({
+          id: m.id,
+          label: `${m.name || m.code}${m.venue ? ` · ${m.venue}` : ''}`,
+        }))}
+        sessions={sessions.map((s) => ({
+          id: s.id,
+          label: `${new Date(s.startedAt).toLocaleString('zh-CN')} · ${s.roundCount} 局 · ${
+            s.status === 'active' ? '进行中' : '已关闭'
+          }`,
+        }))}
+        machineId={machineId}
+        sessionId={sessionId}
+      />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
         <Kpi label="总局数" value={data.totalRounds} />
         <Kpi label="总投入" value={data.totalBet} />
