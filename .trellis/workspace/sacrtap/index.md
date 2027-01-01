@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 7
+- **Total Sessions**: 8
 - **Last Active**: 2027-01-02
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~166 | Active |
+| `journal-1.md` | ~189 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 8 | 2027-01-02 | 盈利目标与阶段转移预测 + 设置页移除团队入口 | `baef790`, `1cdbf7e` | `feat/profit-target-phase-forecast` |
 | 7 | 2027-01-02 | 修复跨租户越权与会话租户校验 | `afb6e34` | `fix/tenant-session-isolation` |
 | 6 | 2027-01-01 | 机台反馈优化与复盘统计范围筛选 | `213e532`, `60c36b1` | `feat/stats-scope-filter` |
 | 5 | 2026-12-29 | GitHub Actions CI 与角色脚本修复 | `81126de`, `453da1b`, `21aab28` | `feat/machine-phase-estimate` |

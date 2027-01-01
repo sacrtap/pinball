@@ -164,3 +164,26 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 8: 盈利目标与阶段转移预测 + 设置页移除团队入口
+<!-- trellis-session: v=2 fp=3ac4a3d6a1626e02 -->
+
+**Date**: 2027-01-02
+**Task**: 盈利目标与阶段转移预测 + 设置页移除团队入口
+**Branch**: `feat/profit-target-phase-forecast`
+
+### Summary
+
+实现机台盈利珠数目标(默认200/max2000)+planBet目标拆解注码+马尔可夫阶段转移蒙特卡洛20局预测(/api/forecast)+录入页盈利计划弹框(本局历史+未来预测)+机台页阶段持续统计卡；单测25通过、E2E5通过、lint/typecheck通过。另按方案A移除设置页创建团队/邀请/成员管理UI，保留租户展示与切换。两任务已归档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `baef790` | feat(predict): 盈利目标与阶段转移蒙特卡洛预测 |
+| `1cdbf7e` | feat(settings): 移除创建团队与成员管理入口 |
+
+### Status
+
+[OK] **Completed**
