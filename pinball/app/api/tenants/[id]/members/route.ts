@@ -7,12 +7,22 @@ import { z } from 'zod';
 export const dynamic = 'force-dynamic';
 
 const PatchSchema = z.object({ userId: z.string().uuid(), role: z.enum(['member', 'owner']) });
+const TenantIdSchema = z.string().uuid();
 
 /** GET 成员列表 */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.userId) return NextResponse.json({ error: '未认证' }, { status: 401 });
   const { id: tenantId } = await params;
+  if (!TenantIdSchema.safeParse(tenantId).success) {
+    return NextResponse.json({ error: '参数错误' }, { status: 400 });
+  }
+
+  // 必须是该租户成员才能查看成员列表（Membership 无 RLS，须显式鉴权）
+  const caller = await withTenant(tenantId, (tx) =>
+    tx.membership.findUnique({ where: { tenantId_userId: { tenantId, userId: session.userId! } } }),
+  );
+  if (!caller) return NextResponse.json({ error: '无权访问该租户' }, { status: 403 });
 
   const members = await withTenant(tenantId, (tx) =>
     tx.membership.findMany({
@@ -36,6 +46,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const session = await auth();
   if (!session?.userId) return NextResponse.json({ error: '未认证' }, { status: 401 });
   const { id: tenantId } = await params;
+  if (!TenantIdSchema.safeParse(tenantId).success) {
+    return NextResponse.json({ error: '参数错误' }, { status: 400 });
+  }
 
   const parsed = PatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: '参数错误' }, { status: 400 });
@@ -67,6 +80,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const session = await auth();
   if (!session?.userId) return NextResponse.json({ error: '未认证' }, { status: 401 });
   const { id: tenantId } = await params;
+  if (!TenantIdSchema.safeParse(tenantId).success) {
+    return NextResponse.json({ error: '参数错误' }, { status: 400 });
+  }
 
   const { searchParams } = new URL(req.url);
   const userId = searchParams.get('userId');

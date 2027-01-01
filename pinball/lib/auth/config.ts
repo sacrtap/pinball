@@ -7,7 +7,7 @@ import { prisma } from '@/lib/db/prisma';
 import { withTenant } from '@/lib/db/tenant';
 import { verifyPassword } from '@/lib/auth/password';
 import { loginRateLimit } from '@/lib/rate-limit';
-import { getTenantIdForUser } from '@/lib/auth/tenant-resolve';
+import { getTenantIdForUser, isTenantMember } from '@/lib/auth/tenant-resolve';
 import type { Provider } from 'next-auth/providers';
 
 /** JWT/session 扩展字段类型声明（替代内联 cast） */
@@ -110,18 +110,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // JWT 经 Record<string, unknown> 索引，扩展字段运行时校验类型
       const raw = token as Record<string, unknown>;
       if (user?.id) raw.userId = user.id;
-      // 租户切换：客户端 update({ tenantId }) 触发
+      const userId = typeof raw.userId === 'string' ? raw.userId : user?.id;
+      if (!userId) return token;
+      // 租户切换：客户端 update({ tenantId }) 触发；只接受当前用户实际所属的租户
       if (trigger === 'update') {
         const next = (updateData as { tenantId?: unknown } | undefined)?.tenantId;
-        if (typeof next === 'string') raw.tenantId = next;
+        if (typeof next === 'string' && (await isTenantMember(userId, next))) {
+          raw.tenantId = next;
+        }
         return token;
       }
-      // 登录时或 token 尚无 tenantId 时解析并注入
-      const userId = typeof raw.userId === 'string' ? raw.userId : user?.id;
-      const hasTenant = typeof raw.tenantId === 'string';
-      if (userId && (user?.id || !hasTenant)) {
+      // 登录：显式重置，避免沿用旧 token 的 tenantId 造成跨账号串租户
+      if (user?.id) {
         const tenantId = await getTenantIdForUser(userId);
         if (tenantId) raw.tenantId = tenantId;
+        else delete raw.tenantId;
+        return token;
+      }
+      // 普通请求：校验当前租户仍属于该用户（被移除成员或旧 token 失效时回退默认租户）
+      const current = typeof raw.tenantId === 'string' ? raw.tenantId : null;
+      if (!current || !(await isTenantMember(userId, current))) {
+        const tenantId = await getTenantIdForUser(userId);
+        if (tenantId) raw.tenantId = tenantId;
+        else delete raw.tenantId;
       }
       return token;
     },
