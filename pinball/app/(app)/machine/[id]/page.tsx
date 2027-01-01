@@ -3,10 +3,13 @@ import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
 import { estimatePhase, estimateWinRateSeries } from '@/lib/predict/phase';
+import { phaseLabels, phaseDurationStats } from '@/lib/predict/forecast';
 import { PHASE_HISTORY_WINDOW } from '@/lib/rules';
 import { formatExpectedHits } from '@/lib/labels';
 import { NewSessionButton } from '@/components/session/NewSessionButton';
 import { WinRateTrend } from '@/components/machine/WinRateTrend';
+import { MachineTargetEdit } from '@/components/machine/MachineTargetEdit';
+import { PhaseDurationCard } from '@/components/machine/PhaseDurationCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +33,7 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
     data.machine.winProbability,
   );
   const winRateSeries = estimateWinRateSeries(data.rounds, data.machine.winProbability);
+  const durationStats = phaseDurationStats(phaseLabels(data.rounds, data.machine.winProbability));
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-5 space-y-4">
@@ -45,6 +49,7 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
             {formatExpectedHits(data.machine.winProbability)} 局）
           </p>
         )}
+        <MachineTargetEdit machineId={data.machine.id} profitTarget={data.machine.profitTarget} />
       </header>
 
       <NewSessionButton machineId={data.machine.id} />
@@ -64,6 +69,8 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
           实时中奖率基于最近 {phase.windowN} 局统计估计，不代表机台内部状态或未来结果
         </p>
       </section>
+
+      <PhaseDurationCard stats={durationStats} />
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium text-[var(--muted)]">对局记录</h2>

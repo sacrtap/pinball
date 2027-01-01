@@ -1,6 +1,6 @@
 'use client';
 
-import { POWER_LEVELS, suggestTotalBet } from '@/lib/rules';
+import { BASE_BET, POWER_LEVELS } from '@/lib/rules';
 import type { PowerLevel } from '@/lib/types';
 
 const POWER_LABEL: Record<string, string> = { low: '小力', mid: '中力', high: '大力' };
@@ -18,10 +18,12 @@ export interface Recommendation {
 }
 
 /** 当前上下文对应的发力推荐与概率摘要。通道图由 EntryWizard 统一呈现。 */
-export function RecommendCard({ data, totalBet, multiplier }: {
+export function RecommendCard({ data, totalBet, multiplier, suggestedBet }: {
   data: Recommendation;
   totalBet: number;
   multiplier: number;
+  /** 建议总珠数（EntryWizard 按盈利目标 planBet 计算）；缺省回退基础投入 */
+  suggestedBet?: number | null;
 }) {
   const hitProb = data.litHitProb ?? 0;
   // 「返还」展示中奖奖励（投入×倍率，整数珠数）——单局只有中奖/不中奖两种结果，
@@ -37,10 +39,10 @@ export function RecommendCard({ data, totalBet, multiplier }: {
       <div className="flex items-center justify-between">
         <div className="flex items-baseline gap-1.5">
           <h3 className="text-xs font-medium text-[var(--muted)]">发力推荐</h3>
-          {/* 建议总珠数：θ̂×倍率 正期望顶格 60、非正保底 5（lib/rules.ts 单一来源） */}
+          {/* 建议总珠数：盈利目标拆解注码 planBet（lib/rules.ts 单一来源），缺省保底 BASE_BET */}
           <span className="text-[10px] text-[var(--muted)]">建议</span>
           <span className="text-base font-bold tabular-nums text-[var(--fg)]">
-            {suggestTotalBet(hitProb, multiplier)} 珠
+            {suggestedBet ?? BASE_BET} 珠
           </span>
           {data.thompsonPower && (
             <span className="text-base font-bold text-[var(--accent)]">

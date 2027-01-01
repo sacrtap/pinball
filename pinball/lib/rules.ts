@@ -125,6 +125,59 @@ export function suggestTotalBet(hitProb: number, multiplier: number): number {
   return hitProb * multiplier > 1 ? BASE_BET + MAX_EXTRA_BET : BASE_BET;
 }
 
+/** 盈利珠数目标默认值 / 上限（应用层校验 1..2000） */
+export const PROFIT_TARGET_DEFAULT = 200;
+export const PROFIT_TARGET_MAX = 2000;
+
+/** 盈利计划默认推演局数 / 路径数 / 上限 */
+export const PLAN_HORIZON = 20;
+export const PLAN_PATHS = 1000;
+export const PLAN_MAX_PATHS = 2000;
+export const PLAN_MAX_HORIZON = 50;
+
+/** planBet 正期望置信门槛：P(p×m>1) 低于此值保底 */
+export const PLAN_MIN_POS_PROB = 0.6;
+
+/** 阶段 → 注码调制系数（吐分敢加、吃分保守） */
+export const PHASE_BET_FACTOR: Record<string, number> = {
+  payout: 1,
+  oscillation: 0.75,
+  swallow: 0.4,
+  insufficient: 0.5,
+};
+
+/** 阶段转移矩阵最小转移样本（不足退化为静态当前阶段） */
+export const FORECAST_MIN_TRANSITIONS = 20;
+
+/** 滚动阶段标签最多回看局数（控成本） */
+export const FORECAST_LABEL_WINDOW = 500;
+
+/**
+ * 目标拆解注码：把盈利目标按剩余局数拆成每局计划盈利，反解所需投入，
+ * 再乘阶段/置信调制并 clamp 到 [BASE_BET, BASE_BET+MAX_EXTRA_BET]。
+ * 负期望、置信不足（posProb<门槛）或已达标 → 保底基础投入。
+ * posProb 缺省时退化为 edge 符号判定。p̂ 为统计估计，历史不构成未来保证。
+ */
+export function planBet(input: {
+  hitProb: number;
+  multiplier: number;
+  profitTarget: number;
+  netSoFar: number;
+  horizon?: number;
+  phaseFactor?: number;
+  posProb?: number;
+  degraded?: boolean;
+}): number {
+  const edge = input.hitProb * input.multiplier - 1;
+  const horizon = input.horizon ?? PLAN_HORIZON;
+  const confident = input.posProb == null ? edge > 0 : input.posProb >= PLAN_MIN_POS_PROB;
+  if (edge <= 0 || !confident) return BASE_BET;
+  const remaining = Math.max(input.profitTarget - input.netSoFar, 0);
+  if (remaining <= 0) return BASE_BET;
+  const raw = ((remaining / horizon) / edge) * (input.phaseFactor ?? 1) * (input.degraded ? 0.5 : 1);
+  return Math.max(BASE_BET, Math.min(BASE_BET + MAX_EXTRA_BET, Math.round(raw)));
+}
+
 /**
  * 亮灯通道数量校验：合法返回 null，否则返回中文错误消息。
  *

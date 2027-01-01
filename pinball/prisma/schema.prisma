@@ -70,6 +70,7 @@ model Machine {
   holeCount      Int      @default(12)
   holeNumbering  String   @default("ltr")
   winProbability Float?
+  profitTarget   Int      @default(200)
   createdAt      DateTime @default(now())
 
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)

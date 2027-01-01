@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TouchButton } from '@/components/ui/TouchButton';
 import { Input } from '@/components/ui/Input';
 import { formatExpectedHits } from '@/lib/labels';
-import { HOLE_COUNT } from '@/lib/rules';
+import { HOLE_COUNT, PROFIT_TARGET_DEFAULT, PROFIT_TARGET_MAX } from '@/lib/rules';
 
 export function MachineForm() {
   const router = useRouter();
@@ -13,6 +13,7 @@ export function MachineForm() {
   const [name, setName] = useState('');
   const [venue, setVenue] = useState('');
   const [winProbability, setWinProbability] = useState('');
+  const [profitTarget, setProfitTarget] = useState(String(PROFIT_TARGET_DEFAULT));
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const expectedHits =
@@ -33,12 +34,13 @@ export function MachineForm() {
         venue: venue || null,
         holeCount: HOLE_COUNT,
         winProbability: winProbability === '' ? null : Number(winProbability),
+        profitTarget: profitTarget === '' ? PROFIT_TARGET_DEFAULT : Number(profitTarget),
       }),
     });
     setLoading(false);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error === 'INVALID_INPUT' ? '请检查机台编号和中奖率范围' : '创建失败');
+      setError(data.error === 'INVALID_INPUT' ? '请检查机台编号、中奖率与盈利目标范围' : '创建失败');
       return;
     }
     router.push('/');
@@ -85,6 +87,22 @@ export function MachineForm() {
             ? `每 10 局预期中奖 ${expectedHits} 局；`
             : '按每局中奖概率填写，例如 30 表示每 10 局约中 3 局；'}
           可留空，仅作为机台配置资料，不影响推荐结果。
+        </span>
+      </label>
+      <label className="block space-y-1">
+        <span className="text-sm text-[var(--muted)]">盈利珠数目标</span>
+        <Input
+          type="number"
+          min={1}
+          max={PROFIT_TARGET_MAX}
+          step={1}
+          inputMode="numeric"
+          value={profitTarget}
+          onChange={(e) => setProfitTarget(e.target.value)}
+          aria-describedby="profit-target-help"
+        />
+        <span id="profit-target-help" className="text-xs text-[var(--muted)]">
+          本次对局计划净盈利目标，用于注码规划，仅为统计计划不构成保证。留空按默认 {PROFIT_TARGET_DEFAULT} 珠。
         </span>
       </label>
       {error && <p className="text-sm text-[var(--error)]">{error}</p>}
