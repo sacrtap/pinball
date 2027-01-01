@@ -105,7 +105,7 @@ describe('simulateForecast 蒙特卡洛预测', () => {
 
   it('horizon 决定预测局数', () => {
     const r = simulateForecast({ ...input, horizon: 5, seed: 's2' });
-    expect(r.rounds.length).toBe(5);
+    expect(r.samplePath.length).toBe(5);
     expect(r.horizon).toBe(5);
   });
 
@@ -113,23 +113,28 @@ describe('simulateForecast 蒙特卡洛预测', () => {
     const r = simulateForecast({ rounds: [], profitTarget: 200, netSoFar: 0, seed: 's3' });
     expect(r.degraded).toBe(true);
     expect(r.sampleN).toBe(0);
-    expect(r.rounds.length).toBe(20);
+    expect(r.samplePath.length).toBe(20);
   });
 
-  it('足量历史不降级，每局概率/注码合法、分位数单调', () => {
+  it('足量历史不降级，单阶段路径合法且逐局变化', () => {
     const r = simulateForecast({ ...input, seed: 's4' });
     expect(r.degraded).toBe(false);
     expect(r.transitionN).toBeGreaterThanOrEqual(FORECAST_MIN_TRANSITIONS);
-    for (const round of r.rounds) {
-      const sum = FORECAST_PHASES.reduce((s, p) => s + round.phaseProbs[p], 0);
-      expect(sum).toBeCloseTo(1, 6);
+    expect(r.samplePath.length).toBe(r.horizon);
+    let cum = r.netSoFar;
+    for (const round of r.samplePath) {
+      expect(FORECAST_PHASES).toContain(round.phase);
+      expect(MULTIPLIERS).toContain(round.multiplier);
       expect(round.bet).toBeGreaterThanOrEqual(BASE_BET);
       expect(round.bet).toBeLessThanOrEqual(BASE_BET + MAX_EXTRA_BET);
       expect(round.hitProb).toBeGreaterThanOrEqual(0);
       expect(round.hitProb).toBeLessThanOrEqual(1);
-      expect(round.cumP10).toBeLessThanOrEqual(round.cumP50);
-      expect(round.cumP50).toBeLessThanOrEqual(round.cumP90);
+      expect(round.net).toBe((round.hit ? round.bet * round.multiplier : 0) - round.bet);
+      cum += round.net;
+      expect(round.cumNet).toBe(cum);
     }
+    // 代表性路径应逐局变化（倍率非恒定），而非固定值
+    expect(new Set(r.samplePath.map((x) => x.multiplier)).size).toBeGreaterThan(1);
     expect(r.summary.p10).toBeLessThanOrEqual(r.summary.p50);
     expect(r.summary.p50).toBeLessThanOrEqual(r.summary.p90);
     expect(r.summary.reachProb).toBeGreaterThanOrEqual(0);
