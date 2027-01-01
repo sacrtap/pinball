@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useEntryStore } from '@/lib/stores/entry-store';
-import { BASE_BET, LIT_COUNT, computeReward, isHit, suggestTotalBet } from '@/lib/rules';
+import { BASE_BET, LIT_COUNT, PHASE_BET_FACTOR, computeReward, isHit, planBet } from '@/lib/rules';
 import { enqueue } from '@/lib/offline/outbox';
 import { TouchButton } from '@/components/ui/TouchButton';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +14,7 @@ import { HoleBoard } from './HoleBoard';
 import { ExtraBetStepper } from './ExtraBetStepper';
 import { PowerPicker } from './PowerPicker';
 import { RecommendCard, type Recommendation } from './RecommendCard';
+import { ProfitPlanDialog } from './ProfitPlanDialog';
 
 export interface SessionOverview {
   roundCount: number;
@@ -28,15 +29,18 @@ export function EntryWizard({
   machineId,
   overview,
   phase,
+  profitTarget,
 }: {
   sessionId: string;
   machineId: string;
   overview: SessionOverview;
   phase: PhaseEstimate;
+  profitTarget: number;
 }) {
   const store = useEntryStore();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const submittingRef = useRef(false);
   const requestVersion = useRef(0);
   const { multiplier, litHoles, extraBet, power, landHole } = store;
@@ -58,8 +62,17 @@ export function EntryWizard({
         litHitProb: recommendation.litHitProb,
       }
     : null;
+  const netSoFar = overview.totalWin - overview.totalBet;
+  const targetProgress = Math.min(1, Math.max(0, netSoFar / profitTarget));
   const suggestedTotalBet = recData?.litHitProb != null && multiplier
-    ? suggestTotalBet(recData.litHitProb, multiplier)
+    ? planBet({
+        hitProb: recData.litHitProb,
+        multiplier,
+        profitTarget,
+        netSoFar,
+        phaseFactor: PHASE_BET_FACTOR[phase.phase],
+        degraded: recData.degraded,
+      })
     : null;
   const litMax = multiplier ? LIT_COUNT[multiplier] : 0;
 
@@ -133,11 +146,33 @@ export function EntryWizard({
 
   return (
     <div className="space-y-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
-      <div className="grid grid-cols-4 gap-2 rounded-xl border border-[var(--border)] p-2 text-center text-xs">
-        <Stat label="局数" value={overview.roundCount} />
-        <Stat label="投入" value={overview.totalBet} />
-        <Stat label="中奖" value={overview.totalWin} />
-        <Stat label="净盈亏" value={overview.totalWin - overview.totalBet} accent />
+      <div className="space-y-2 rounded-xl border border-[var(--border)] p-2">
+        <div className="grid grid-cols-4 gap-2 text-center text-xs">
+          <Stat label="局数" value={overview.roundCount} />
+          <Stat label="投入" value={overview.totalBet} />
+          <Stat label="中奖" value={overview.totalWin} />
+          <Stat label="净盈亏" value={netSoFar} accent />
+        </div>
+        <TouchButton
+          variant="ghost"
+          size="sm"
+          block
+          onClick={() => setPlanOpen(true)}
+          aria-label={`查看盈利计划：净盈亏 ${netSoFar}，目标 ${profitTarget} 珠`}
+        >
+          <span className="block w-full space-y-1">
+            <span className="flex items-center justify-between text-[10px] text-[var(--muted)]">
+              <span>盈利目标 {netSoFar}/{profitTarget} 珠</span>
+              <span className="tabular-nums">{Math.round(targetProgress * 100)}%</span>
+            </span>
+            <span className="block h-1.5 w-full rounded-full bg-[var(--border)]">
+              <span
+                className="block h-1.5 rounded-full bg-[var(--accent)]"
+                style={{ width: `${targetProgress * 100}%` }}
+              />
+            </span>
+          </span>
+        </TouchButton>
       </div>
       <PhaseBadge estimate={phase} />
 
@@ -158,13 +193,16 @@ export function EntryWizard({
       <Card className="space-y-3">
         <h2 className="font-semibold">发力建议与加注</h2>
         {recData ? (
-          <RecommendCard data={recData} totalBet={BASE_BET + extraBet} multiplier={multiplier ?? 1} />
+          <RecommendCard data={recData} totalBet={BASE_BET + extraBet} multiplier={multiplier ?? 1} suggestedBet={suggestedTotalBet} />
         ) : (
           <p className="rounded-xl border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--muted)]">
             {multiplier && litHoles.length > 0 ? '推荐加载中或暂不可用' : '选择倍率和亮灯后获取推荐'}
           </p>
         )}
         <ExtraBetStepper value={extraBet} onChange={store.setExtraBet} suggestedTotalBet={suggestedTotalBet} />
+        <TouchButton variant="secondary" size="sm" onClick={() => setPlanOpen(true)}>
+          查看盈利计划
+        </TouchButton>
         <div className="space-y-1">
           <p className="text-sm font-medium">实际发力</p>
           <PowerPicker value={power} onChange={store.setPower} recommended={recMatchesContext ? store.recommendation?.thompsonPower : null} />
@@ -211,6 +249,15 @@ export function EntryWizard({
           </TouchButton>
         </div>
       </div>
+      <ProfitPlanDialog
+        open={planOpen}
+        onClose={() => setPlanOpen(false)}
+        sessionId={sessionId}
+        machineId={machineId}
+        profitTarget={profitTarget}
+        netSoFar={netSoFar}
+        phase={phase}
+      />
     </div>
   );
 }

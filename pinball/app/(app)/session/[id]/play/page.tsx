@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/tenant';
 import * as repo from '@/lib/db/repo';
 import { estimatePhase } from '@/lib/predict/phase';
-import { PHASE_HISTORY_WINDOW } from '@/lib/rules';
+import { PHASE_HISTORY_WINDOW, PROFIT_TARGET_DEFAULT } from '@/lib/rules';
 import { EntryWizard } from '@/components/entry/EntryWizard';
 import { EntrySync } from '@/components/entry/EntrySync';
 
@@ -19,7 +19,7 @@ export default async function SessionPlayPage({ params }: { params: Promise<{ id
     if (!s) return null;
     const machine = await repo.getMachine(tx, s.machineId);
     const rounds = await repo.listRecentRoundsForPhase(tx, s.machineId, PHASE_HISTORY_WINDOW);
-    return { session: s, phase: estimatePhase(rounds, machine?.winProbability ?? null) };
+    return { session: s, machine, phase: estimatePhase(rounds, machine?.winProbability ?? null) };
   });
   if (!data) notFound();
 
@@ -31,6 +31,7 @@ export default async function SessionPlayPage({ params }: { params: Promise<{ id
         sessionId={data.session.id}
         machineId={data.session.machineId}
         phase={data.phase}
+        profitTarget={data.machine?.profitTarget ?? PROFIT_TARGET_DEFAULT}
         overview={{
           roundCount: data.session.roundCount,
           totalBet: data.session.totalBet,

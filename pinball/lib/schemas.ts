@@ -10,6 +10,7 @@ export const MachineSchema = z.object({
   holeCount: z.number().int().min(1).max(64).default(HOLE_COUNT),
   holeNumbering: z.enum(['ltr', 'rtl']).default('ltr'),
   winProbability: z.number().min(0).max(100).optional().nullable(),
+  profitTarget: z.number().int().min(1).max(2000).default(200),
 });
 
 /** Session 创建 */

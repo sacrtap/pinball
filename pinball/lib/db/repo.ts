@@ -10,7 +10,7 @@ import type { PrismaTransaction } from '@/lib/db/tenant';
 
 export async function createMachine(
   tx: PrismaTransaction,
-  data: { tenantId: string; code: string; name?: string | null; venue?: string | null; holeCount?: number; holeNumbering?: string; winProbability?: number | null },
+  data: { tenantId: string; code: string; name?: string | null; venue?: string | null; holeCount?: number; holeNumbering?: string; winProbability?: number | null; profitTarget?: number },
 ): Promise<Machine> {
   return tx.machine.create({ data });
 }
@@ -18,7 +18,7 @@ export async function createMachine(
 export async function updateMachine(
   tx: PrismaTransaction,
   id: string,
-  data: Partial<Pick<Machine, 'code' | 'name' | 'venue' | 'holeCount' | 'holeNumbering' | 'winProbability'>>,
+  data: Partial<Pick<Machine, 'code' | 'name' | 'venue' | 'holeCount' | 'holeNumbering' | 'winProbability' | 'profitTarget'>>,
 ): Promise<Machine> {
   return tx.machine.update({ where: { id }, data });
 }

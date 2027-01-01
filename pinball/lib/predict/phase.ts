@@ -129,7 +129,7 @@ function betaContinuedFraction(x: number, a: number, b: number): number {
 }
 
 /** 正则化不完全 Beta I_x(a, b)，即 Beta(a, b) 的 CDF */
-function betaCdf(x: number, a: number, b: number): number {
+export function betaCdf(x: number, a: number, b: number): number {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
   const bt = Math.exp(
