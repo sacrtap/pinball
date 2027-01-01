@@ -187,3 +187,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 9: 盈利计划预测单阶段代表性路径优化
+<!-- trellis-session: v=2 fp=3c10de72e99b00dd -->
+
+**Date**: 2027-01-02
+**Task**: 盈利计划预测单阶段代表性路径优化
+**Branch**: `feat/forecast-single-phase-path`
+
+### Summary
+
+预测列表从逐局中位数聚合+三态概率条改为单条代表性推演路径：每局单一确定阶段，建议投珠按目标拆解逐局规划（不再塌缩成恒定保底），倍率/中奖率/投珠/盈亏逐局变化；保留顶部概率汇总。单测25通过、E2E2通过、lint/typecheck通过、390px实测。任务已归档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0fca1c4` | fix(predict): 盈利计划预测改为单阶段代表性路径 |
+
+### Status
+
+[OK] **Completed**
