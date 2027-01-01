@@ -142,3 +142,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 7: 修复跨租户越权与会话租户校验
+<!-- trellis-session: v=2 fp=70b4c73e897177cb -->
+
+**Date**: 2027-01-02
+**Task**: 修复跨租户越权与会话租户校验
+**Branch**: `fix/tenant-session-isolation`
+
+### Summary
+
+复现并修复 JWT 租户切换未校验成员、登录残留旧租户与成员列表接口越权；新增 isTenantMember、jwt 校验/重置逻辑、成员接口鉴权与租户隔离测试。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `afb6e34` | fix(auth): 加固租户会话校验并封堵跨租户越权 |
+
+### Status
+
+[OK] **Completed**
