@@ -217,15 +217,19 @@ function mean(values: number[]): number {
   return values.length === 0 ? 0 : values.reduce((s, x) => s + x, 0) / values.length;
 }
 
-export interface ForecastRound {
+export interface ForecastSampleRound {
   round: number;
-  phaseProbs: Record<ForecastPhase, number>;
+  /** 单一确定阶段（代表性路径抽样，源自历史转移矩阵） */
+  phase: ForecastPhase;
+  multiplier: number;
+  power: string;
   hitProb: number;
   bet: number;
-  expectedNet: number;
-  cumP10: number;
-  cumP50: number;
-  cumP90: number;
+  hit: boolean;
+  reward: number;
+  net: number;
+  cumNet: number;
+  reached: boolean;
 }
 
 export interface ForecastResult {
@@ -246,7 +250,7 @@ export interface ForecastResult {
     reachProb: number;
     expectedRoundsToTarget: number | null;
   };
-  rounds: ForecastRound[];
+  samplePath: ForecastSampleRound[];
 }
 
 export interface ForecastInput {
@@ -257,6 +261,71 @@ export interface ForecastInput {
   horizon?: number;
   paths?: number;
   seed?: string;
+}
+
+interface PathCtx {
+  horizon: number;
+  profitTarget: number;
+  netSoFar: number;
+  startPhaseIdx: number;
+  matrix: number[][] | null;
+  multiplierDist: number[];
+  powerDist: number[];
+  pTable: number[][];
+  posTable: number[][];
+}
+
+/** 单条路径前向模拟；record=true 记录逐局明细。rng 消费顺序：[阶段转移]→倍率→发力→命中 */
+function runPath(
+  rng: () => number,
+  ctx: PathCtx,
+  record: boolean,
+): { finalNet: number; firstReach: number; rounds: ForecastSampleRound[] } {
+  let phaseIdx = ctx.startPhaseIdx;
+  let net = ctx.netSoFar;
+  let firstReach = -1;
+  const rounds: ForecastSampleRound[] = [];
+  for (let t = 0; t < ctx.horizon; t += 1) {
+    if (ctx.matrix) phaseIdx = sampleIndex(ctx.matrix[phaseIdx], rng);
+    const mIdx = sampleIndex(ctx.multiplierDist, rng);
+    const powerIdx = sampleIndex(ctx.powerDist, rng);
+    const m = MULTIPLIERS[mIdx];
+    const phase = FORECAST_PHASES[phaseIdx];
+    const p = ctx.pTable[phaseIdx][mIdx];
+    // 建议投珠按「目标拆解」逐局规划：以剩余局数均摊目标反解投入，随阶段/倍率/剩余局数变化。
+    // 推演展示用净盈亏独立累计（见下），注码规划不随已实现盈亏塌缩成恒定保底，避免整列固定值。
+    const bet = planBet({
+      hitProb: p,
+      multiplier: m,
+      profitTarget: ctx.profitTarget,
+      netSoFar: 0,
+      horizon: ctx.horizon - t,
+      phaseFactor: PHASE_BET_FACTOR[phase],
+      posProb: ctx.posTable[phaseIdx][mIdx],
+      degraded: false,
+    });
+    const hit = rng() < p;
+    const reward = hit ? bet * m : 0;
+    const roundNet = reward - bet;
+    net += roundNet;
+    if (firstReach < 0 && net >= ctx.profitTarget) firstReach = t + 1;
+    if (record) {
+      rounds.push({
+        round: t + 1,
+        phase,
+        multiplier: m,
+        power: POWER_LEVELS[powerIdx],
+        hitProb: p,
+        bet,
+        hit,
+        reward,
+        net: roundNet,
+        cumNet: net,
+        reached: net >= ctx.profitTarget,
+      });
+    }
+  }
+  return { finalNet: net, firstReach, rounds };
 }
 
 /** 蒙特卡洛前向模拟：阶段转移 + 倍率/发力抽样 + 逐局动态 planBet */
@@ -289,62 +358,46 @@ export function simulateForecast(input: ForecastInput): ForecastResult {
     MULTIPLIERS.map((m) => 1 - betaCdf(1 / m, rates[p].a, rates[p].b)),
   );
 
-  const rng = mulberry32(hashSeed(input.seed ?? `forecast:${arr.length}:${input.profitTarget}:${horizon}`));
+  const seedStr = input.seed ?? `forecast:${arr.length}:${input.profitTarget}:${horizon}`;
+  const ctx: PathCtx = {
+    horizon,
+    profitTarget: input.profitTarget,
+    netSoFar: input.netSoFar,
+    startPhaseIdx: PHASE_INDEX[startPhase],
+    matrix,
+    multiplierDist,
+    powerDist,
+    pTable,
+    posTable,
+  };
 
-  const phaseCounts: number[][] = Array.from({ length: horizon }, () => [0, 0, 0]);
-  const bets: number[][] = Array.from({ length: horizon }, () => new Array<number>(paths));
-  const ps: number[][] = Array.from({ length: horizon }, () => new Array<number>(paths));
-  const roundNets: number[][] = Array.from({ length: horizon }, () => new Array<number>(paths));
-  const cumNets: number[][] = Array.from({ length: horizon }, () => new Array<number>(paths));
+  // 第一遍：N 条路径取最终净盈亏分布（概率汇总 + 挑选典型路径）
+  const rng = mulberry32(hashSeed(seedStr));
   const finalNet = new Array<number>(paths);
   const reachFirst = new Array<number>(paths).fill(-1);
-
-  for (let path = 0; path < paths; path += 1) {
-    let phaseIdx = PHASE_INDEX[startPhase];
-    let net = input.netSoFar;
-    for (let t = 0; t < horizon; t += 1) {
-      if (matrix) phaseIdx = sampleIndex(matrix[phaseIdx], rng);
-      const mIdx = sampleIndex(multiplierDist, rng);
-      sampleIndex(powerDist, rng); // 发力按历史分布抽样（中奖概率为机台级口径，此处仅体现分布）
-      const m = MULTIPLIERS[mIdx];
-      const p = pTable[phaseIdx][mIdx];
-      const bet = planBet({
-        hitProb: p,
-        multiplier: m,
-        profitTarget: input.profitTarget,
-        netSoFar: net,
-        horizon: horizon - t,
-        phaseFactor: PHASE_BET_FACTOR[FORECAST_PHASES[phaseIdx]],
-        posProb: posTable[phaseIdx][mIdx],
-        degraded,
-      });
-      const hit = rng() < p;
-      const roundNet = (hit ? bet * m : 0) - bet;
-      net += roundNet;
-      phaseCounts[t][phaseIdx] += 1;
-      bets[t][path] = bet;
-      ps[t][path] = p;
-      roundNets[t][path] = roundNet;
-      cumNets[t][path] = net;
-      if (reachFirst[path] < 0 && net >= input.profitTarget) reachFirst[path] = t + 1;
-    }
-    finalNet[path] = net;
+  for (let k = 0; k < paths; k += 1) {
+    const r = runPath(rng, ctx, false);
+    finalNet[k] = r.finalNet;
+    reachFirst[k] = r.firstReach;
   }
 
-  const rounds: ForecastRound[] = Array.from({ length: horizon }, (_, t) => ({
-    round: t + 1,
-    phaseProbs: {
-      payout: phaseCounts[t][0] / paths,
-      swallow: phaseCounts[t][1] / paths,
-      oscillation: phaseCounts[t][2] / paths,
-    },
-    hitProb: quantile(ps[t], 0.5),
-    bet: quantile(bets[t], 0.5),
-    expectedNet: mean(roundNets[t]),
-    cumP10: quantile(cumNets[t], 0.1),
-    cumP50: quantile(cumNets[t], 0.5),
-    cumP90: quantile(cumNets[t], 0.9),
-  }));
+  // 选最终净盈亏最接近中位数的路径作为「典型情景」，确定性重放取逐局明细
+  const medianFinal = quantile(finalNet, 0.5);
+  let repIndex = 0;
+  let bestDist = Infinity;
+  for (let k = 0; k < paths; k += 1) {
+    const d = Math.abs(finalNet[k] - medianFinal);
+    if (d < bestDist) {
+      bestDist = d;
+      repIndex = k;
+    }
+  }
+  const replayRng = mulberry32(hashSeed(seedStr));
+  let samplePath: ForecastSampleRound[] = [];
+  for (let k = 0; k <= repIndex; k += 1) {
+    const r = runPath(replayRng, ctx, k === repIndex);
+    if (k === repIndex) samplePath = r.rounds;
+  }
 
   const reached = reachFirst.filter((x) => x > 0);
   return {
@@ -369,6 +422,6 @@ export function simulateForecast(input: ForecastInput): ForecastResult {
       reachProb: finalNet.filter((x) => x >= input.profitTarget).length / paths,
       expectedRoundsToTarget: reached.length === 0 ? null : mean(reached),
     },
-    rounds,
+    samplePath,
   };
 }

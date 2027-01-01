@@ -26,6 +26,12 @@ const PHASE_BAR: Record<string, string> = {
   oscillation: 'bg-[var(--muted)]',
 };
 
+const PHASE_TONE: Record<string, string> = {
+  payout: 'text-[var(--success)]',
+  swallow: 'text-[var(--error)]',
+  oscillation: 'text-[var(--muted)]',
+};
+
 /**
  * 盈利计划底部弹层：本局历史 + 未来推演（按历史波动蒙特卡洛随机推演）。
  * 统计估计，不构成未来保证；不引入资金/兑现语义。
@@ -219,8 +225,11 @@ export function ProfitPlanDialog({
               )}
             </section>
 
-            <section aria-label={`未来 ${forecast.horizon} 局预测`} className="space-y-1">
-              <h3 className="text-sm font-medium">未来 {forecast.horizon} 局预测</h3>
+            <section aria-label={`未来 ${forecast.horizon} 局预测示例`} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-sm font-medium">未来 {forecast.horizon} 局预测示例</h3>
+                <span className="text-[10px] text-[var(--muted)]">单条典型情景</span>
+              </div>
               <div className="flex flex-wrap gap-2 text-[10px] text-[var(--muted)]">
                 {FORECAST_PHASES.map((p) => (
                   <span key={p} className="inline-flex items-center gap-1">
@@ -232,41 +241,37 @@ export function ProfitPlanDialog({
                 <thead>
                   <tr className="text-[10px] text-[var(--muted)]">
                     <th className="py-1 text-left font-normal">局序</th>
-                    <th className="py-1 text-left font-normal">阶段概率</th>
+                    <th className="py-1 text-left font-normal">阶段</th>
+                    <th className="py-1 text-right font-normal">倍率</th>
                     <th className="py-1 text-right font-normal">中奖率</th>
                     <th className="py-1 text-right font-normal">建议投珠</th>
-                    <th className="py-1 text-right font-normal">期望净盈亏</th>
-                    <th className="py-1 text-right font-normal">累计中位</th>
+                    <th className="py-1 text-right font-normal">预测命中</th>
+                    <th className="py-1 text-right font-normal">净盈亏</th>
+                    <th className="py-1 text-right font-normal">累计</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {forecast.rounds.map((r) => (
+                  {forecast.samplePath.map((r) => (
                     <tr key={r.round} className="border-t border-[var(--border)]">
                       <td className="py-1 text-left">{r.round}</td>
-                      <td className="py-1">
-                        <span
-                          className="flex h-1.5 w-full min-w-10 overflow-hidden rounded-full bg-[var(--border)]"
-                          title={FORECAST_PHASES.map(
-                            (p) => `${PHASE_LABEL[p]} ${(r.phaseProbs[p] * 100).toFixed(0)}%`,
-                          ).join(' · ')}
-                        >
-                          {FORECAST_PHASES.map((p) => (
-                            <span
-                              key={p}
-                              className={`h-1.5 ${PHASE_BAR[p]}`}
-                              style={{ width: `${r.phaseProbs[p] * 100}%` }}
-                            />
-                          ))}
-                        </span>
-                      </td>
+                      <td className={`py-1 text-left ${PHASE_TONE[r.phase]}`}>{PHASE_LABEL[r.phase]}</td>
+                      <td className="py-1 text-right">{r.multiplier}×</td>
                       <td className="py-1 text-right">{(r.hitProb * 100).toFixed(0)}%</td>
                       <td className="py-1 text-right">{r.bet}</td>
-                      <td className="py-1 text-right">{r.expectedNet.toFixed(1)}</td>
-                      <td className="py-1 text-right">{Math.round(r.cumP50)}</td>
+                      <td className={`py-1 text-right ${r.hit ? 'text-[var(--success)]' : 'text-[var(--muted)]'}`}>
+                        {r.hit ? '中' : '未'}
+                      </td>
+                      <td className={`py-1 text-right ${r.net >= 0 ? 'text-[var(--success)]' : 'text-[var(--error)]'}`}>
+                        {r.net}
+                      </td>
+                      <td className="py-1 text-right">{r.cumNet}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              <p className="text-[10px] text-[var(--muted)]">
+                单条典型情景（最终净盈亏接近中位的路径）；建议投珠按目标逐局拆解规划。逐局为随机模拟，非确定预言。
+              </p>
             </section>
 
             <p className="text-[10px] text-[var(--muted)]">按历史波动随机推演·统计估计不构成未来保证</p>
