@@ -119,3 +119,26 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 6: 机台反馈优化与复盘统计范围筛选
+<!-- trellis-session: v=2 fp=6cbb0c0d823e4d28 -->
+
+**Date**: 2027-01-01
+**Task**: 机台反馈优化与复盘统计范围筛选
+**Branch**: `feat/stats-scope-filter`
+
+### Summary
+
+机台详情页移除阶段块并新增实时中奖率折线图，机台列表支持修改/清空中奖率；复盘统计页新增全部/机台/对局记录范围筛选，URL 驱动服务端重算并补充租户隔离测试。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `213e532` | feat(machine): 实时中奖率折线图与机台列表中奖率修改 |
+| `60c36b1` | feat(stats): 复盘统计支持按机台与对局记录筛选 |
+
+### Status
+
+[OK] **Completed**

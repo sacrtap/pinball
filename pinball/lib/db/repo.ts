@@ -215,3 +215,40 @@ export async function listRoundsForPhaseSeries(
     },
   });
 }
+
+/** 复盘统计对局查询：可按机台/对局记录(Session)过滤；ID 须由调用方先校验归属 */
+export async function listRoundsForStats(
+  tx: PrismaTransaction,
+  filter: { machineId?: string; sessionId?: string } = {},
+): Promise<
+  {
+    power: string;
+    multiplier: number;
+    hit: boolean;
+    totalBet: number;
+    reward: number;
+    litHoles: number[];
+    landHole: number;
+    recommendedPower: string | null;
+    predictedHitProb: number | null;
+  }[]
+> {
+  return tx.round.findMany({
+    where: {
+      ...(filter.machineId ? { machineId: filter.machineId } : {}),
+      ...(filter.sessionId ? { sessionId: filter.sessionId } : {}),
+    },
+    orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
+    select: {
+      power: true,
+      multiplier: true,
+      hit: true,
+      totalBet: true,
+      reward: true,
+      litHoles: true,
+      landHole: true,
+      recommendedPower: true,
+      predictedHitProb: true,
+    },
+  });
+}
