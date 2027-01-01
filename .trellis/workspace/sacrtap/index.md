@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
-- **Last Active**: 2026-12-29
+- **Total Sessions**: 6
+- **Last Active**: 2027-01-01
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~121 | Active |
+| `journal-1.md` | ~144 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2027-01-01 | 机台反馈优化与复盘统计范围筛选 | `213e532`, `60c36b1` | `feat/stats-scope-filter` |
 | 5 | 2026-12-29 | GitHub Actions CI 与角色脚本修复 | `81126de`, `453da1b`, `21aab28` | `feat/machine-phase-estimate` |
 | 4 | 2026-12-29 | 结合中奖概率的机台阶段估计 | `909036f` | `feat/machine-phase-estimate` |
 | 3 | 2026-12-29 | 机台可选中奖概率配置 | `29b5eee` | `feat/machine-win-probability` |
