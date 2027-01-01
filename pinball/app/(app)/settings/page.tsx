@@ -5,7 +5,6 @@ import { LogOut } from 'lucide-react';
 import { useSession, signOut } from 'next-auth/react';
 import { DisclaimerBanner } from '@/components/ui/DisclaimerBanner';
 import { TouchButton } from '@/components/ui/TouchButton';
-import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { LINK_BUTTON } from '@/components/ui/styles';
 
@@ -16,20 +15,9 @@ interface TenantRow {
   current: boolean;
 }
 
-interface MemberRow {
-  userId: string;
-  email: string;
-  role: string;
-}
-
 export default function SettingsPage() {
   const { update } = useSession();
   const [tenants, setTenants] = useState<TenantRow[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [members, setMembers] = useState<MemberRow[]>([]);
-  const [newTeam, setNewTeam] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteLink, setInviteLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -39,36 +27,11 @@ export default function SettingsPage() {
     if (!res.ok) return;
     const data = await res.json();
     setTenants(data.tenants ?? []);
-    setActiveId(data.tenants?.find((t: TenantRow) => t.current)?.id ?? null);
-  }, []);
-
-  const loadMembers = useCallback(async (tenantId: string) => {
-    const res = await fetch(`/api/tenants/${tenantId}/members`);
-    if (!res.ok) return;
-    const data = await res.json();
-    setMembers(data.members ?? []);
   }, []);
 
   useEffect(() => {
     void loadTenants();
   }, [loadTenants]);
-
-  useEffect(() => {
-    if (activeId) void loadMembers(activeId);
-  }, [activeId, loadMembers]);
-
-  async function createTeam() {
-    if (!newTeam.trim()) return;
-    setBusy(true);
-    await fetch('/api/tenants', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newTeam.trim() }),
-    });
-    setNewTeam('');
-    await loadTenants();
-    setBusy(false);
-  }
 
   async function switchTenant(tenantId: string) {
     setBusy(true);
@@ -81,30 +44,6 @@ export default function SettingsPage() {
       await update({ tenantId });
       window.location.reload();
     }
-    setBusy(false);
-  }
-
-  async function invite() {
-    if (!activeId || !inviteEmail.trim()) return;
-    setBusy(true);
-    const res = await fetch(`/api/tenants/${activeId}/invite`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: inviteEmail.trim() }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setInviteLink(`${window.location.origin}${data.acceptUrl}`);
-    }
-    setInviteEmail('');
-    setBusy(false);
-  }
-
-  async function removeMember(userId: string) {
-    if (!activeId) return;
-    setBusy(true);
-    await fetch(`/api/tenants/${activeId}/members?userId=${userId}`, { method: 'DELETE' });
-    await loadMembers(activeId);
     setBusy(false);
   }
 
@@ -143,8 +82,8 @@ export default function SettingsPage() {
               t.current ? 'border-[var(--accent)]' : ''
             }`}
           >
-            <div>
-              <div className="font-bold">{t.name}</div>
+            <div className="min-w-0 flex-1">
+              <div className="break-all font-bold">{t.name}</div>
               <div className="text-[var(--muted)]">{t.role}</div>
             </div>
             {!t.current && (
@@ -152,6 +91,7 @@ export default function SettingsPage() {
                 variant="secondary"
                 size="sm"
                 disabled={busy}
+                className="shrink-0"
                 onClick={() => void switchTenant(t.id)}
               >
                 切换
@@ -159,69 +99,7 @@ export default function SettingsPage() {
             )}
           </Card>
         ))}
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              value={newTeam}
-              onChange={(e) => setNewTeam(e.target.value)}
-              placeholder="新团队名称"
-              aria-label="新团队名称"
-            />
-          </div>
-          <TouchButton
-            disabled={busy || !newTeam.trim()}
-            onClick={() => void createTeam()}
-            loading={busy}
-            className="shrink-0"
-          >
-            创建团队
-          </TouchButton>
-        </div>
       </section>
-
-      {/* 成员管理 */}
-      {activeId && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-bold">成员</h2>
-          {members.map((m) => (
-            <Card key={m.userId} className="flex items-center justify-between p-2 text-xs">
-              <div>
-                <div className="font-bold">{m.email}</div>
-                <div className="text-[var(--muted)]">{m.role}</div>
-              </div>
-              {m.role !== 'owner' && (
-                <TouchButton variant="danger" size="sm" disabled={busy} onClick={() => void removeMember(m.userId)}>
-                  移除
-                </TouchButton>
-              )}
-            </Card>
-          ))}
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <Input
-                type="email"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="邀请邮箱"
-                aria-label="邀请邮箱"
-              />
-            </div>
-            <TouchButton
-              disabled={busy || !inviteEmail.trim()}
-              onClick={() => void invite()}
-              loading={busy}
-              className="shrink-0"
-            >
-              邀请
-            </TouchButton>
-          </div>
-          {inviteLink && (
-            <p className="break-all rounded-xl border border-[var(--border)] p-2 text-[10px] text-[var(--muted)]">
-              邀请链接（7 天有效）：{inviteLink}
-            </p>
-          )}
-        </section>
-      )}
 
       {/* 数据导出 */}
       <section className="space-y-2">
