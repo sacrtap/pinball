@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 10
+- **Total Sessions**: 11
 - **Last Active**: 2027-01-02
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~233 | Active |
+| `journal-1.md` | ~255 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 11 | 2027-01-02 | 机台子页面增加返回按钮 | `0e4a2be` | `feat/back-buttons` |
 | 10 | 2027-01-02 | 对局记录列表删除功能 | `fe14914` | `feat/session-delete` |
 | 9 | 2027-01-02 | 盈利计划预测单阶段代表性路径优化 | `0fca1c4` | `feat/forecast-single-phase-path` |
 | 8 | 2027-01-02 | 盈利目标与阶段转移预测 + 设置页移除团队入口 | `baef790`, `1cdbf7e` | `feat/profit-target-phase-forecast` |
