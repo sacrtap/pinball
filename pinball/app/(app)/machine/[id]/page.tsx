@@ -10,6 +10,7 @@ import { NewSessionButton } from '@/components/session/NewSessionButton';
 import { WinRateTrend } from '@/components/machine/WinRateTrend';
 import { MachineTargetEdit } from '@/components/machine/MachineTargetEdit';
 import { PhaseDurationCard } from '@/components/machine/PhaseDurationCard';
+import { SessionDeleteButton } from '@/components/session/SessionDeleteButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,6 +90,9 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
                 <p className="mt-1 text-xs text-[var(--muted)]">
                   {s.roundCount} 局 · 投入 {s.totalBet} · 中奖 {s.totalWin} · 卡片 {s.cards}
                 </p>
+                <div className="mt-2 flex justify-end">
+                  <SessionDeleteButton sessionId={s.id} />
+                </div>
               </li>
             ))}
           </ul>

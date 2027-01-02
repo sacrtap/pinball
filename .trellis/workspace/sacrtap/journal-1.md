@@ -209,3 +209,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 10: 对局记录列表删除功能
+<!-- trellis-session: v=2 fp=48ad2e1f1b13893a -->
+
+**Date**: 2027-01-02
+**Task**: 对局记录列表删除功能
+**Branch**: `feat/session-delete`
+
+### Summary
+
+机台详情页对局记录列表增加删除整场对局功能：新增 DELETE /api/sessions/[id]（逐局回滚机台级 L1/L3 统计、写审计 session-delete、Round 级联删除）；新增 SessionDeleteButton（二次确认/busy/失败可重试）；新增 tests/session-delete.test.ts（回滚与跨租户拦截）。lint/typecheck 通过，单测 session-delete 2 + 相关 22 通过，390px 浏览器实测 DELETE 204 且列表刷新。测试库补齐 machine_profit_target 迁移。PR #17。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fe14914` | feat(session): 对局记录列表增加删除功能 |
+
+### Status
+
+[OK] **Completed**
