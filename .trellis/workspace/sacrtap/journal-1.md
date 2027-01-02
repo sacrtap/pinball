@@ -231,3 +231,25 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 11: 机台子页面增加返回按钮
+<!-- trellis-session: v=2 fp=8cc4f17c59d0a011 -->
+
+**Date**: 2027-01-02
+**Task**: 机台子页面增加返回按钮
+**Branch**: `feat/back-buttons`
+
+### Summary
+
+新增 components/ui/BackButton（返回逻辑上级）；/machine/new 与 /machine/[id] 返回首页，/session/[id]/play 返回对应机台（文案 返回机台）。lint/typecheck 通过，390px 浏览器实测三页返回链接存在、href 正确、点击跳转正常。分支 feat/back-buttons，未推送。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0e4a2be` | feat(ui): 机台子页面增加返回按钮 |
+
+### Status
+
+[OK] **Completed**
