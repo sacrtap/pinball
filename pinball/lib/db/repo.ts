@@ -75,6 +75,11 @@ export async function closeSession(tx: PrismaTransaction, id: string): Promise<S
   });
 }
 
+/** 删除整场对局（Round 按 onDelete: Cascade 级联删除；调用方负责先回滚机台级 L1/L3 统计） */
+export async function deleteSession(tx: PrismaTransaction, id: string): Promise<Session> {
+  return tx.session.delete({ where: { id } });
+}
+
 // ---------------------------------------------------------------- Round
 
 /**

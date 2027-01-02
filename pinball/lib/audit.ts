@@ -8,6 +8,7 @@ export type AuditAction =
   | 'account-delete'
   | 'round-edit'
   | 'round-delete'
+  | 'session-delete'
   | 'invite'
   | 'member-role'
   | 'member-remove'
