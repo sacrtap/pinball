@@ -15,6 +15,7 @@ import { ExtraBetStepper } from './ExtraBetStepper';
 import { PowerPicker } from './PowerPicker';
 import { RecommendCard, type Recommendation } from './RecommendCard';
 import { ProfitPlanDialog } from './ProfitPlanDialog';
+import { BackButton } from '@/components/ui/BackButton';
 
 export interface SessionOverview {
   roundCount: number;
@@ -146,6 +147,7 @@ export function EntryWizard({
 
   return (
     <div className="space-y-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
+      <BackButton href={`/machine/${machineId}`} label="返回机台" />
       <div className="space-y-2 rounded-xl border border-[var(--border)] p-2">
         <div className="grid grid-cols-4 gap-2 text-center text-xs">
           <Stat label="局数" value={overview.roundCount} />

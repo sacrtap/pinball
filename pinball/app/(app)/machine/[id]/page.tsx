@@ -11,6 +11,7 @@ import { WinRateTrend } from '@/components/machine/WinRateTrend';
 import { MachineTargetEdit } from '@/components/machine/MachineTargetEdit';
 import { PhaseDurationCard } from '@/components/machine/PhaseDurationCard';
 import { SessionDeleteButton } from '@/components/session/SessionDeleteButton';
+import { BackButton } from '@/components/ui/BackButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ export default async function MachineDetailPage({ params }: { params: Promise<{ 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-5 space-y-4">
       <header className="space-y-1">
+        <BackButton href="/" />
         <h1 className="text-xl font-bold">{data.machine.name || data.machine.code}</h1>
         <p className="text-sm text-[var(--muted)]">
           {data.machine.venue ? `${data.machine.venue} · ` : ''}
